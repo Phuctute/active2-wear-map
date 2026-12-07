@@ -1,27 +1,40 @@
 import { BaseSideService } from '@zeppos/zml/base-side'
 
 const BRIDGE_URL = 'http://127.0.0.1:18421/state'
+const BRIDGE_MAP_URL = 'http://127.0.0.1:18421/map.png'
 
 function parseJsonBody(body) {
   if (typeof body === 'string') return JSON.parse(body)
   return body
 }
 
+function readBoolPref(settings, key, fallback = true) {
+  const raw = settings.getItem(key)
+  return raw === null || raw === undefined ? fallback : raw === true || raw === 'true'
+}
+
 AppSideService(
   BaseSideService({
     state: {
       pollTimer: null,
+      pollIntervalMs: 2500,
+      uiOpen: false,
       fetching: false,
       bridgeConnected: null,
-      lastPushed: null
+      lastPushed: null,
+      lastMapSeq: 0,
+      lastMapSentAt: 0,
+      mapSlot: 0,
+      mapTransferring: false,
+      mapResetTimer: null
     },
 
     onInit() {
-      this.startPoller()
+      this.startPoller(false)
     },
 
     onRun() {
-      this.startPoller()
+      this.startPoller(this.state.uiOpen)
     },
 
     onDestroy() {
@@ -29,20 +42,37 @@ AppSideService(
     },
 
     isBridgeEnabled() {
-      const raw = this.settings.getItem('bridge_enabled')
-      return raw === null || raw === undefined ? true : raw === true || raw === 'true'
+      return readBoolPref(this.settings, 'bridge_enabled', true)
     },
 
     isVibEnabled() {
-      const raw = this.settings.getItem('vib_enabled')
-      return raw === null || raw === undefined ? true : raw === true || raw === 'true'
+      return readBoolPref(this.settings, 'vib_enabled', true)
     },
 
-    startPoller() {
-      if (this.state.pollTimer || !this.isBridgeEnabled()) return
+    isMapEnabled() {
+      return readBoolPref(this.settings, 'map_enabled', true)
+    },
+
+    isAutoWakeEnabled() {
+      return readBoolPref(this.settings, 'auto_wake', true)
+    },
+
+    startPoller(fastUi = false) {
+      this.state.uiOpen = Boolean(fastUi)
+      if (!this.isBridgeEnabled()) return
+      if (!this.state.uiOpen && !this.isAutoWakeEnabled()) {
+        this.stopPoller()
+        return
+      }
+      const wantedMs = this.state.uiOpen ? 700 : 2500
+      if (this.state.pollTimer && this.state.pollIntervalMs === wantedMs) return
+      if (this.state.pollTimer) {
+        clearInterval(this.state.pollTimer)
+      }
+      this.state.pollIntervalMs = wantedMs
       this.state.pollTimer = setInterval(() => {
         this.pollBridge()
-      }, 700)
+      }, wantedMs)
       this.pollBridge()
     },
 
@@ -70,6 +100,8 @@ AppSideService(
         remDist: (data && data.remDist) || '',
         arrival: (data && data.arrival) || '',
         speedKmh: Math.round(((data && data.speed) || 0) * 3.6),
+        hasLocation: Boolean(data && data.hasLocation),
+        mapSeq: (data && data.mapSeq) || 0,
         alertThresholds: thresholds,
         ottAlert: data && data.ottAlert && data.ottAlert.id ? data.ottAlert : null,
         bridgeConnected: this.state.bridgeConnected === true,
@@ -103,6 +135,60 @@ AppSideService(
       )
     },
 
+    clearMapTransferLock() {
+      if (this.state.mapResetTimer) {
+        clearTimeout(this.state.mapResetTimer)
+        this.state.mapResetTimer = null
+      }
+      this.state.mapTransferring = false
+    },
+
+    pushMapImage(seq) {
+      if (this.state.mapTransferring || !this.state.uiOpen || !this.isMapEnabled()) return
+      this.state.mapTransferring = true
+      if (this.state.mapResetTimer) clearTimeout(this.state.mapResetTimer)
+      // Safety unlock if Zepp fileTransfer stalls on BLE disconnect
+      this.state.mapResetTimer = setTimeout(() => {
+        this.state.mapTransferring = false
+        this.state.mapResetTimer = null
+      }, 6500)
+
+      const slot = this.state.mapSlot
+      const rawName = `map_raw_${slot}.png`
+      const outPath = `data://download/map_${slot}.png`
+      const url = `${BRIDGE_MAP_URL}?seq=${seq}`
+      try {
+        const dlTask = this.download(url, { filePath: rawName, timeout: 2500 })
+        dlTask.onSuccess = async () => {
+          try {
+            await this.convert({
+              filePath: `data://download/${rawName}`,
+              targetFilePath: outPath
+            })
+            const xfer = this.sendFile(outPath, { type: 'image', seq })
+            xfer.on('change', (ev) => {
+              const st = ev && ev.data && ev.data.readyState
+              if (st === 'transferred' || st === 'error' || st === 'canceled') {
+                if (st === 'transferred') {
+                  this.state.lastMapSeq = seq
+                  this.state.lastMapSentAt = Date.now()
+                  this.state.mapSlot = 1 - slot
+                }
+                this.clearMapTransferLock()
+              }
+            })
+          } catch (e) {
+            this.clearMapTransferLock()
+          }
+        }
+        dlTask.onFail = () => {
+          this.clearMapTransferLock()
+        }
+      } catch (e) {
+        this.clearMapTransferLock()
+      }
+    },
+
     async pollBridge() {
       if (this.state.fetching || !this.isBridgeEnabled()) return
       this.state.fetching = true
@@ -117,7 +203,7 @@ AppSideService(
 
         if (this.state.bridgeConnected !== true) {
           this.state.bridgeConnected = true
-          this.settings.setItem('bridge_status', 'Đã kết nối WristNav / WearMap Bridge (127.0.0.1:18421)')
+          this.settings.setItem('bridge_status', 'Đã kết nối WearMap Bridge (127.0.0.1:18421)')
         }
 
         const payload = this.buildPayload(data)
@@ -128,12 +214,24 @@ AppSideService(
             params: payload
           })
         }
+
+        if (
+          this.state.uiOpen &&
+          this.isMapEnabled() &&
+          payload.active &&
+          payload.hasLocation &&
+          payload.mapSeq > 0 &&
+          payload.mapSeq !== this.state.lastMapSeq &&
+          Date.now() - this.state.lastMapSentAt >= 2600
+        ) {
+          this.pushMapImage(payload.mapSeq)
+        }
       } catch (e) {
         if (this.state.bridgeConnected !== false) {
           this.state.bridgeConnected = false
           this.settings.setItem(
             'bridge_status',
-            'Chưa thấy WristNav / WearMap Bridge (127.0.0.1:18421). Mở app WristNav trên Android.'
+            'Chưa thấy WearMap Bridge (127.0.0.1:18421). Mở Google Maps hoặc WearMap trên Android.'
           )
           const offlinePayload = this.buildPayload(null)
           this.state.lastPushed = offlinePayload
@@ -149,9 +247,9 @@ AppSideService(
 
     onSettingsChange(change) {
       if (!change || !change.key) return
-      if (change.key === 'bridge_enabled') {
+      if (change.key === 'bridge_enabled' || change.key === 'auto_wake') {
         if (this.isBridgeEnabled()) {
-          this.startPoller()
+          this.startPoller(this.state.uiOpen)
         } else {
           this.stopPoller()
         }
@@ -165,7 +263,7 @@ AppSideService(
     async onRequest(req, res) {
       const { method } = req || {}
       if (method === 'START_LIVE_SYNC') {
-        this.startPoller()
+        this.startPoller(true)
         res(null, {
           ok: true,
           live: this.state.lastPushed,
@@ -175,7 +273,12 @@ AppSideService(
         return
       }
       if (method === 'STOP_LIVE_SYNC') {
-        this.stopPoller()
+        this.state.uiOpen = false
+        if (this.isAutoWakeEnabled() && this.isBridgeEnabled()) {
+          this.startPoller(false)
+        } else {
+          this.stopPoller()
+        }
         res(null, { ok: true })
         return
       }
@@ -188,6 +291,13 @@ AppSideService(
           bridgeConnected: this.state.bridgeConnected === true,
           vibEnabled: this.isVibEnabled()
         })
+        return
+      }
+      if (method === 'REQUEST_MAP_NOW') {
+        if (this.state.lastPushed && this.state.lastPushed.active && this.state.lastPushed.mapSeq > 0) {
+          this.pushMapImage(this.state.lastPushed.mapSeq)
+        }
+        res(null, { ok: true })
         return
       }
       res(null, { error: 'UNKNOWN_METHOD' })

@@ -332,7 +332,174 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
   drawFilledArrowhead(canvas, px(90), px(18), 0, -1, 42 * k, c, headW)
 }
 
-export function createNavHud(hmUI, { onTopTap, onBodyTap, initialTop = '--:--', idleSub = 'Chạm đồng bộ' }) {
+export function normalizeThresholds(raw) {
+  if (!Array.isArray(raw) || !raw.length) return [200, 50, 20]
+  const out = []
+  for (let i = 0; i < raw.length; i++) {
+    const n = Number(raw[i])
+    if (!isNaN(n) && n >= 10 && n <= 5000 && out.indexOf(n) === -1) {
+      out.push(n)
+    }
+  }
+  out.sort((a, b) => b - a)
+  return out.length ? out : [200, 50, 20]
+}
+
+export function createCueState() {
+  return {
+    turnMaxMeters: 500,
+    triggeredThresholds: {},
+    lastCueSig: '',
+    lastOttAlertId: ''
+  }
+}
+
+export function evaluateNavCues(cueState, payload) {
+  const result = {
+    ottToast: null,
+    ottIsCall: false,
+    buzzMode: null,
+    maneuver: (payload && payload.maneuver) || 'straight'
+  }
+  if (!payload) return result
+
+  const ott = payload.ottAlert
+  if (ott && ott.id && ott.id !== cueState.lastOttAlertId) {
+    cueState.lastOttAlertId = ott.id
+    const prefix = ott.isCall ? 'Cuộc gọi ' : ''
+    result.ottToast = `${prefix}${ott.app || 'Tin nhắn'}: ${ott.sender || ''}`
+    result.ottIsCall = Boolean(ott.isCall)
+  }
+
+  if (!payload.active) {
+    cueState.lastCueSig = ''
+    cueState.triggeredThresholds = {}
+    return result
+  }
+
+  const thresholds = normalizeThresholds(payload.alertThresholds)
+  const meters =
+    typeof payload.distNextMeters === 'number' && payload.distNextMeters > 0
+      ? payload.distNextMeters
+      : parseDistMeters(payload.distNext)
+  const cueSig = `${result.maneuver}|${payload.street || ''}`
+
+  if (cueSig !== cueState.lastCueSig) {
+    const maxThresh = thresholds[0] || 200
+    cueState.turnMaxMeters = Math.max(maxThresh, Math.min(1000, meters || 500))
+    cueState.triggeredThresholds = {}
+    if (cueState.lastCueSig) {
+      result.buzzMode = 'turn_normal'
+    }
+    cueState.lastCueSig = cueSig
+  }
+
+  if (meters !== null && meters > 0) {
+    const closestThresh = thresholds[thresholds.length - 1]
+    for (let i = thresholds.length - 1; i >= 0; i--) {
+      const t = thresholds[i]
+      if (meters <= t && !cueState.triggeredThresholds[t]) {
+        for (let j = i; j >= 0; j--) {
+          cueState.triggeredThresholds[thresholds[j]] = true
+        }
+        if (t === closestThresh || t <= 30) {
+          result.buzzMode = 'turn_urgent'
+        } else if (t <= 80) {
+          result.buzzMode = 'turn_normal'
+        } else {
+          result.buzzMode = 'light'
+        }
+        break
+      }
+    }
+  }
+  return result
+}
+
+export function createHapticPlayer(vibrator, scenes) {
+  let timer = null
+  const clear = () => {
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+    }
+  }
+  const pulse = (scene) => {
+    if (!vibrator) return
+    try {
+      vibrator.stop()
+      vibrator.setMode(scene)
+      vibrator.start()
+    } catch (e) {}
+  }
+  const playTurn = (maneuver, urgent) => {
+    if (!vibrator) return
+    clear()
+    const m = String(maneuver || 'straight').toLowerCase()
+    const isRight =
+      m === 'right' || m === 'slight_right' || m === 'sharp_right' ||
+      m === 'fork_right' || m === 'merge_right' || m === 'uturn_right' ||
+      m === 'roundabout_1' || m === 'arrive_right'
+    const isLeft =
+      m === 'left' || m === 'slight_left' || m === 'sharp_left' ||
+      m === 'fork_left' || m === 'merge_left' || m === 'uturn_left' ||
+      m === 'roundabout_3' || m === 'arrive_left'
+
+    if (urgent || m.startsWith('arrive')) {
+      pulse(scenes.strong)
+      timer = setTimeout(() => {
+        timer = null
+        pulse(scenes.strong)
+      }, 260)
+      return
+    }
+    if (isRight) {
+      pulse(scenes.middle)
+      timer = setTimeout(() => {
+        timer = null
+        pulse(scenes.middle)
+      }, 220)
+      return
+    }
+    if (isLeft) {
+      pulse(scenes.strong)
+      return
+    }
+    pulse(scenes.light)
+  }
+  const playOtt = (isCall) => {
+    if (!vibrator) return
+    clear()
+    if (isCall) {
+      pulse(scenes.strong)
+      timer = setTimeout(() => {
+        pulse(scenes.strong)
+        timer = setTimeout(() => {
+          timer = null
+          pulse(scenes.strong)
+        }, 300)
+      }, 300)
+    } else {
+      pulse(scenes.middle)
+    }
+  }
+  const playLight = () => {
+    clear()
+    pulse(scenes.light)
+  }
+  const destroy = () => {
+    clear()
+    try {
+      if (vibrator) vibrator.stop()
+    } catch (e) {}
+  }
+  return { playTurn, playOtt, playLight, clear, destroy }
+}
+
+export function createNavHud(
+  hmUI,
+  { onTopTap, onBodyTap, onModeToggle, initialTop = '--:--', idleSub = 'Chạm đồng bộ', initialMode = 'map' }
+) {
   const cache = {}
   const setProp = (id, w, prop, val) => {
     const key = `${id}|${prop}`
@@ -342,7 +509,76 @@ export function createNavHud(hmUI, { onTopTap, onBodyTap, initialTop = '--:--', 
     }
   }
 
+  const mode = initialMode === 'hud' ? 'hud' : 'map'
+
+  // Shared black canvas
   const bgRect = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 0, y: 0, w: 466, h: 466, color: 0x0b0f17
+  })
+
+  // === MAP MODE LAYER (bottom z-order) ===
+  const mapBgImg = hmUI.createWidget(hmUI.widget.IMG, {
+    x: 0, y: 0, w: 466, h: 466, auto_scale: true, src: 'nav_idle.png'
+  })
+  const mapPuckImg = hmUI.createWidget(hmUI.widget.IMG, {
+    x: 215, y: 180, w: 36, h: 36, src: 'nav_puck.png'
+  })
+  const mapTopPill = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 146, y: 25, w: 174, h: 36, radius: 18, color: 0x111418
+  })
+  const mapDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 158, y: 38, w: 10, h: 10, radius: 5, color: 0x5f6368
+  })
+  const mapTopText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 168, y: 27, w: 138, h: 32, color: 0xe5e7eb, text_size: 22,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: initialTop
+  })
+  const mapSpeedBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 54, y: 116, w: 82, h: 54, radius: 18, color: 0x14171d
+  })
+  const mapSpeedVal = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 54, y: 117, w: 82, h: 32, color: 0xffffff, text_size: 26,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: '--'
+  })
+  const mapSpeedUnit = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 54, y: 148, w: 82, h: 18, color: 0x9aa0a6, text_size: 13,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'km/h'
+  })
+  const mapToggleBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 334, y: 116, w: 80, h: 44, radius: 22, color: 0x1e222a
+  })
+  const mapToggleText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 334, y: 116, w: 80, h: 44, color: 0x8ab4f8, text_size: 20,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'HUD'
+  })
+  const mapDockBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 30, y: 252, w: 406, h: 162, radius: 28, color: 0x101319
+  })
+  const mapShield = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 60, y: 262, w: 68, h: 68, radius: 34, color: 0x202226
+  })
+  const mapTurnIcon = hmUI.createWidget(hmUI.widget.IMG, {
+    x: 68, y: 270, w: 52, h: 52, auto_scale: true, src: 'nav_idle.png'
+  })
+  const mapDistText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 142, y: 260, w: 250, h: 48, color: 0xffffff, text_size: 42,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'WearMap'
+  })
+  const mapActionText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 142, y: 306, w: 250, h: 28, color: 0xe8eaed, text_size: 22,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'Chờ lộ trình'
+  })
+  const mapStreetText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 64, y: 340, w: 338, h: 32, color: 0x93c5fd, text_size: 24,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'Bật Google Maps trên ĐT'
+  })
+  const mapTripText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 96, y: 374, w: 274, h: 28, color: 0x4ade80, text_size: 21,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: idleSub
+  })
+
+  // === CLASSIC HUD LAYER ===
+  const hudBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
     x: 0, y: 0, w: 466, h: 466, color: 0x000000
   })
   const statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
@@ -374,25 +610,34 @@ export function createNavHud(hmUI, { onTopTap, onBodyTap, initialTop = '--:--', 
     align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V,
     text_style: hmUI.text_style.WRAP, text: 'Mở Google Maps trên ĐT và bấm Bắt đầu'
   })
-  hmUI.createWidget(hmUI.widget.FILL_RECT, {
-    x: 232, y: 324, w: 2, h: 70, color: 0x26292e
+  const dividerBar = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 232, y: 320, w: 2, h: 70, color: 0x26292e
   })
   const etaText = hmUI.createWidget(hmUI.widget.TEXT, {
-    x: 68, y: 316, w: 158, h: 50, color: 0x34a853, text_size: 40,
+    x: 68, y: 314, w: 158, h: 48, color: 0x34a853, text_size: 38,
     align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: '-- min'
   })
   const arrivalText = hmUI.createWidget(hmUI.widget.TEXT, {
-    x: 92, y: 368, w: 134, h: 28, color: 0x9aa0a6, text_size: 22,
+    x: 92, y: 364, w: 134, h: 26, color: 0x9aa0a6, text_size: 21,
     align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'Bridge'
   })
   const remDistText = hmUI.createWidget(hmUI.widget.TEXT, {
-    x: 240, y: 316, w: 158, h: 50, color: 0x8ab4f8, text_size: 40,
+    x: 240, y: 314, w: 158, h: 48, color: 0x8ab4f8, text_size: 38,
     align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: '-- km'
   })
   const speedText = hmUI.createWidget(hmUI.widget.TEXT, {
-    x: 240, y: 368, w: 134, h: 28, color: 0x9aa0a6, text_size: 22,
+    x: 240, y: 364, w: 134, h: 26, color: 0x9aa0a6, text_size: 21,
     align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: idleSub
   })
+  const hudToggleBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 175, y: 406, w: 116, h: 32, radius: 16, color: 0x1e222a
+  })
+  const hudToggleText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 175, y: 406, w: 116, h: 32, color: 0x8ab4f8, text_size: 18,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'Bản đồ'
+  })
+
+  // === SHARED PERIMETER PROGRESS RING ===
   const arcTrack = hmUI.createWidget(hmUI.widget.ARC, {
     x: 2, y: 2, w: 462, h: 462, radius: 231,
     start_angle: -90, end_angle: 270, line_width: 6, color: 0x202327
@@ -403,56 +648,125 @@ export function createNavHud(hmUI, { onTopTap, onBodyTap, initialTop = '--:--', 
   })
   arcFill.setProperty(hmUI.prop.VISIBLE, false)
 
+  const mapWidgets = [
+    mapBgImg, mapPuckImg, mapTopPill, mapDot, mapTopText,
+    mapSpeedBg, mapSpeedVal, mapSpeedUnit, mapToggleBg, mapToggleText,
+    mapDockBg, mapShield, mapTurnIcon, mapDistText, mapActionText, mapStreetText, mapTripText
+  ]
+  const hudWidgets = [
+    hudBg, statusDot, topMetaText, heroShield, heroIcon, distText, actionSubText,
+    streetCard, streetText, dividerBar, etaText, arrivalText, remDistText, speedText,
+    hudToggleBg, hudToggleText
+  ]
+
   if (onTopTap) {
     statusDot.addEventListener(hmUI.event.CLICK_UP, onTopTap)
     topMetaText.addEventListener(hmUI.event.CLICK_UP, onTopTap)
+    mapTopPill.addEventListener(hmUI.event.CLICK_UP, onTopTap)
+    mapDot.addEventListener(hmUI.event.CLICK_UP, onTopTap)
+    mapTopText.addEventListener(hmUI.event.CLICK_UP, onTopTap)
+  }
+  if (onModeToggle) {
+    mapToggleBg.addEventListener(hmUI.event.CLICK_UP, onModeToggle)
+    mapToggleText.addEventListener(hmUI.event.CLICK_UP, onModeToggle)
+    hudToggleBg.addEventListener(hmUI.event.CLICK_UP, onModeToggle)
+    hudToggleText.addEventListener(hmUI.event.CLICK_UP, onModeToggle)
   }
   if (onBodyTap) {
     const bodyWidgets = [
-      bgRect, heroShield, heroIcon, distText, actionSubText,
+      bgRect, mapBgImg, mapPuckImg, mapDockBg, mapShield, mapTurnIcon,
+      mapDistText, mapActionText, mapStreetText, mapTripText,
+      hudBg, heroShield, heroIcon, distText, actionSubText,
       streetCard, streetText, etaText, arrivalText, remDistText, speedText
     ]
-    if (!onTopTap) bodyWidgets.push(statusDot, topMetaText)
+    if (!onTopTap) bodyWidgets.push(statusDot, topMetaText, mapTopPill, mapDot, mapTopText)
     for (let i = 0; i < bodyWidgets.length; i++) {
       bodyWidgets[i].addEventListener(hmUI.event.CLICK_UP, onBodyTap)
     }
   }
 
-  return {
+  const hud = {
     setProp,
     idleSub,
+    mode,
+    hasMapSrc: false,
+    mapSrc: '',
+    mapWidgets,
+    hudWidgets,
+    mapBgImg, mapDot, mapTopText, mapSpeedVal, mapShield, mapTurnIcon,
+    mapDistText, mapActionText, mapStreetText, mapTripText,
     statusDot, topMetaText, heroShield, heroIcon, distText, actionSubText,
     streetText, etaText, arrivalText, remDistText, speedText, arcTrack, arcFill
   }
+  setHudMode(hmUI, hud, mode)
+  return hud
+}
+
+export function setHudMode(hmUI, hud, nextMode) {
+  const mode = nextMode === 'hud' ? 'hud' : 'map'
+  hud.mode = mode
+  const isMap = mode === 'map'
+  for (let i = 0; i < hud.mapWidgets.length; i++) {
+    const w = hud.mapWidgets[i]
+    const vis = w === hud.mapBgImg ? isMap && hud.hasMapSrc : isMap
+    hud.setProp(`mvis_${i}`, w, hmUI.prop.VISIBLE, vis)
+  }
+  for (let i = 0; i < hud.hudWidgets.length; i++) {
+    hud.setProp(`hvis_${i}`, hud.hudWidgets[i], hmUI.prop.VISIBLE, !isMap)
+  }
+}
+
+export function setHudMapSrc(hmUI, hud, src) {
+  if (!src) return
+  hud.hasMapSrc = true
+  hud.mapSrc = src
+  hud.setProp('mapBgSrc', hud.mapBgImg, hmUI.prop.SRC, src)
+  hud.setProp('mvis_0', hud.mapBgImg, hmUI.prop.VISIBLE, hud.mode === 'map')
 }
 
 export function renderNavHud(hmUI, hud, state, topMetaStr) {
   const { setProp, idleSub } = hud
   setProp('topMeta', hud.topMetaText, hmUI.prop.TEXT, topMetaStr)
+  setProp('mapTopMeta', hud.mapTopText, hmUI.prop.TEXT, topMetaStr)
 
   const live = state.live
   const active = Boolean(live && live.active)
   const maneuver = (live && live.maneuver) || 'straight'
   const meters = active ? parseDistMeters(live.distNext) : null
   const theme = getUrgencyTheme(active, maneuver, meters, live && live.alertThresholds)
+  const iconSrc = getManeuverIconSrc(active, maneuver)
 
-  setProp('iconSrc', hud.heroIcon, hmUI.prop.SRC, getManeuverIconSrc(active, maneuver))
+  setProp('iconSrc', hud.heroIcon, hmUI.prop.SRC, iconSrc)
   setProp('shieldCol', hud.heroShield, hmUI.prop.COLOR, theme.ring)
+  setProp('mapIconSrc', hud.mapTurnIcon, hmUI.prop.SRC, iconSrc)
+  setProp('mapShieldCol', hud.mapShield, hmUI.prop.COLOR, theme.ring)
 
   if (!active) {
+    const dotCol = state.bridgeConnected ? 0x34a853 : 0x5f6368
     setProp('arcVis', hud.arcFill, hmUI.prop.VISIBLE, false)
-    setProp('dotCol', hud.statusDot, hmUI.prop.COLOR, state.bridgeConnected ? 0x34a853 : 0x5f6368)
+    setProp('dotCol', hud.statusDot, hmUI.prop.COLOR, dotCol)
+    setProp('mapDotCol', hud.mapDot, hmUI.prop.COLOR, dotCol)
+
     setProp('distSize', hud.distText, hmUI.prop.TEXT_SIZE, 40)
     setProp('distCol', hud.distText, hmUI.prop.COLOR, 0xffffff)
     setProp('distText', hud.distText, hmUI.prop.TEXT, 'WearMap')
     setProp('subText', hud.actionSubText, hmUI.prop.TEXT, state.bridgeConnected ? 'Sẵn sàng' : 'Chờ Bridge')
     setProp('streetSize', hud.streetText, hmUI.prop.TEXT_SIZE, 26)
-    setProp('streetText', hud.streetText, hmUI.prop.TEXT, 'Mở WristNav hoặc Google Maps trên ĐT')
+    setProp('streetText', hud.streetText, hmUI.prop.TEXT, 'Mở Google Maps trên ĐT và bấm Bắt đầu')
     setProp('etaCol', hud.etaText, hmUI.prop.COLOR, state.bridgeConnected ? 0x34a853 : 0x9aa0a6)
     setProp('etaText', hud.etaText, hmUI.prop.TEXT, state.bridgeConnected ? 'Đã nối' : 'Offline')
     setProp('arrText', hud.arrivalText, hmUI.prop.TEXT, 'Bridge')
     setProp('remText', hud.remDistText, hmUI.prop.TEXT, '-- km')
     setProp('spdText', hud.speedText, hmUI.prop.TEXT, idleSub)
+
+    setProp('mapSpdVal', hud.mapSpeedVal, hmUI.prop.TEXT, '--')
+    setProp('mapDistSize', hud.mapDistText, hmUI.prop.TEXT_SIZE, 36)
+    setProp('mapDistCol', hud.mapDistText, hmUI.prop.COLOR, 0xffffff)
+    setProp('mapDistTxt', hud.mapDistText, hmUI.prop.TEXT, 'WearMap')
+    setProp('mapActTxt', hud.mapActionText, hmUI.prop.TEXT, state.bridgeConnected ? 'Sẵn sàng dẫn đường' : 'Chờ Bridge')
+    setProp('mapStrTxt', hud.mapStreetText, hmUI.prop.TEXT, 'Bật Google Maps trên ĐT')
+    setProp('mapTripCol', hud.mapTripText, hmUI.prop.COLOR, state.bridgeConnected ? 0x4ade80 : 0x9aa0a6)
+    setProp('mapTripTxt', hud.mapTripText, hmUI.prop.TEXT, state.bridgeConnected ? 'Đã kết nối • ' + idleSub : 'Offline')
     return
   }
 
@@ -482,6 +796,8 @@ export function renderNavHud(hmUI, hud, state, topMetaStr) {
       : rawStreet
 
   setProp('dotCol', hud.statusDot, hmUI.prop.COLOR, theme.ring)
+  setProp('mapDotCol', hud.mapDot, hmUI.prop.COLOR, theme.ring)
+
   const distSz = !hasDist ? 44 : primaryVal.length <= 4 ? 66 : primaryVal.length <= 6 ? 58 : 44
   setProp('distSize', hud.distText, hmUI.prop.TEXT_SIZE, distSz)
   setProp('distCol', hud.distText, hmUI.prop.COLOR, theme.distColor)
@@ -494,8 +810,24 @@ export function renderNavHud(hmUI, hud, state, topMetaStr) {
   setProp('etaText', hud.etaText, hmUI.prop.TEXT, live.eta || 'Đang đi')
   const defaultSourceLabel = live.source === 'INTERNAL_OSM' ? 'WristNav OSM' : 'Google Maps'
   setProp('arrText', hud.arrivalText, hmUI.prop.TEXT, live.arrival ? `Đến ${live.arrival}` : defaultSourceLabel)
-
   setProp('remText', hud.remDistText, hmUI.prop.TEXT, live.remDist || '-- km')
+
   const speedKmh = live && typeof live.speedKmh === 'number' ? live.speedKmh : 0
   setProp('spdText', hud.speedText, hmUI.prop.TEXT, speedKmh >= 2 ? `${speedKmh} km/h` : 'Đang dẫn')
+
+  // Map mode widgets
+  setProp('mapSpdVal', hud.mapSpeedVal, hmUI.prop.TEXT, speedKmh >= 2 ? String(speedKmh) : '--')
+  const mapDistSz = !hasDist ? 34 : primaryVal.length <= 6 ? 44 : 34
+  setProp('mapDistSize', hud.mapDistText, hmUI.prop.TEXT_SIZE, mapDistSz)
+  setProp('mapDistCol', hud.mapDistText, hmUI.prop.COLOR, theme.distColor)
+  setProp('mapDistTxt', hud.mapDistText, hmUI.prop.TEXT, primaryVal)
+  setProp('mapActTxt', hud.mapActionText, hmUI.prop.TEXT, actionSubVal)
+  setProp('mapStrTxt', hud.mapStreetText, hmUI.prop.TEXT, streetVal)
+
+  const tripParts = []
+  if (live.eta) tripParts.push(live.eta)
+  if (live.arrival) tripParts.push(`Đến ${live.arrival}`)
+  if (live.remDist) tripParts.push(live.remDist)
+  setProp('mapTripCol', hud.mapTripText, hmUI.prop.COLOR, 0x4ade80)
+  setProp('mapTripTxt', hud.mapTripText, hmUI.prop.TEXT, tripParts.join(' · ') || 'Google Maps')
 }

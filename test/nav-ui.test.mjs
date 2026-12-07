@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseDistMeters, getUrgencyTheme, getManeuverIconSrc } from '../utils/nav-ui.js'
+import {
+  parseDistMeters,
+  getUrgencyTheme,
+  getManeuverIconSrc,
+  createCueState,
+  evaluateNavCues
+} from '../utils/nav-ui.js'
 
 test('parseDistMeters parses metric and imperial strings', () => {
   assert.equal(parseDistMeters('150 m'), 150)
@@ -35,4 +41,42 @@ test('getManeuverIconSrc maps all Android ManeuverType names', () => {
     const src = getManeuverIconSrc(true, t)
     assert.ok(src.startsWith('nav_') && src.endsWith('.png'), `Unexpected src for ${t}: ${src}`)
   }
+})
+
+test('evaluateNavCues triggers multi-threshold buzzes and deduplicates OTT alerts', () => {
+  const s = createCueState()
+  const r1 = evaluateNavCues(s, {
+    active: true,
+    maneuver: 'left',
+    street: 'A',
+    distNext: '200 m',
+    distNextMeters: 200,
+    alertThresholds: [200, 50, 20],
+    ottAlert: { id: 'z1', app: 'Zalo', sender: 'Minh', isCall: true }
+  })
+  assert.equal(r1.ottToast, 'Cuộc gọi Zalo: Minh')
+  assert.equal(r1.ottIsCall, true)
+  assert.equal(r1.buzzMode, 'light')
+
+  const r2 = evaluateNavCues(s, {
+    active: true,
+    maneuver: 'left',
+    street: 'A',
+    distNext: '45 m',
+    distNextMeters: 45,
+    alertThresholds: [200, 50, 20],
+    ottAlert: { id: 'z1', app: 'Zalo', sender: 'Minh', isCall: true }
+  })
+  assert.equal(r2.ottToast, null)
+  assert.equal(r2.buzzMode, 'turn_normal')
+
+  const r3 = evaluateNavCues(s, {
+    active: true,
+    maneuver: 'left',
+    street: 'A',
+    distNext: '18 m',
+    distNextMeters: 18,
+    alertThresholds: [200, 50, 20]
+  })
+  assert.equal(r3.buzzMode, 'turn_urgent')
 })

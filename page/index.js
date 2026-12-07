@@ -10,9 +10,40 @@ import {
 } from '@zos/sensor'
 import { setPageBrightTime, resetPageBrightTime } from '@zos/display'
 import { onGesture, offGesture, GESTURE_RIGHT } from '@zos/interaction'
-import { parseDistMeters, createNavHud, renderNavHud } from '../utils/nav-ui'
+import { localStorage } from '@zos/storage'
+import { queryPermission, requestPermission } from '@zos/app'
+import { start as startAppService, getAllAppServices } from '@zos/app-service'
+import { getAllNotifications, cancel as cancelNotification } from '@zos/notification'
+import {
+  createNavHud,
+  renderNavHud,
+  setHudMode,
+  setHudMapSrc,
+  createCueState,
+  evaluateNavCues,
+  createHapticPlayer
+} from '../utils/nav-ui'
 
 const BRIGHT_MS = 300000
+const SERVICE_FILE = 'app-service/index'
+
+function formatTopMeta(timeSensor, batterySensor) {
+  let clockStr = '--:--'
+  try {
+    const h = timeSensor.getHours()
+    const m = timeSensor.getMinutes()
+    clockStr = `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}`
+  } catch (e) {}
+  try {
+    if (batterySensor) {
+      const pct = batterySensor.getCurrent()
+      if (typeof pct === 'number' && !isNaN(pct)) {
+        return `${clockStr} · ${Math.round(pct)}%`
+      }
+    }
+  } catch (e) {}
+  return clockStr
+}
 
 Page(
   BasePage({
@@ -23,11 +54,9 @@ Page(
       vibLocalOverride: null,
       brightActive: false,
       turnMaxMeters: 500,
-      triggeredThresholds: {},
-      lastOttAlertId: '',
-      lastCueSig: '',
+      cueState: null,
       clockTimer: null,
-      hapticTimer: null
+      prevMapPath: ''
     },
 
     onInit() {
@@ -37,30 +66,49 @@ Page(
       } catch (e) {
         this.batterySensor = null
       }
+      let vibrator = null
       try {
-        this.vibrator = new Vibrator()
-      } catch (e) {
-        this.vibrator = null
-      }
+        vibrator = new Vibrator()
+      } catch (e) {}
+      this.haptics = createHapticPlayer(vibrator, {
+        light: VIBRATOR_SCENE_SHORT_LIGHT,
+        middle: VIBRATOR_SCENE_SHORT_MIDDLE,
+        strong: VIBRATOR_SCENE_SHORT_STRONG
+      })
+      this.state.cueState = createCueState()
       this.gestureCallback = (ev) => {
         if (ev === GESTURE_RIGHT) return false
         return false
       }
+      try {
+        localStorage.setItem('wearmap_ui_open', '1')
+      } catch (e) {}
+      this.clearWatchNotifications()
+      this.ensureStandbyService()
     },
 
     build() {
       onGesture({ callback: this.gestureCallback })
 
+      let savedMode = 'map'
+      try {
+        const m = localStorage.getItem('wearmap_mode')
+        if (m === 'hud' || m === 'map') savedMode = m
+      } catch (e) {}
+
       this.hud = createNavHud(hmUI, {
         onTopTap: () => this.toggleVib(),
         onBodyTap: () => this.syncFromPhone(true),
+        onModeToggle: () => this.toggleMode(),
         initialTop: this.getTopMetaStr(),
-        idleSub: 'Chạm đồng bộ'
+        idleSub: 'Chạm đồng bộ',
+        initialMode: savedMode
       })
 
       this.state.clockTimer = setInterval(() => {
         if (this.hud) {
           this.hud.setProp('topMeta', this.hud.topMetaText, hmUI.prop.TEXT, this.getTopMetaStr())
+          this.hud.setProp('mapTopMeta', this.hud.mapTopText, hmUI.prop.TEXT, this.getTopMetaStr())
         }
       }, 15000)
 
@@ -72,26 +120,84 @@ Page(
           if (typeof res.vibEnabled === 'boolean') this.state.vibEnabled = res.vibEnabled
           if (res.live) this.applyState(res.live)
           else this.renderHud()
+          if (this.hud.mode === 'map' && res.live && res.live.active) {
+            this.request({ method: 'REQUEST_MAP_NOW', params: {} }).catch(() => {})
+          }
         })
         .catch(() => {})
     },
 
-    getTopMetaStr() {
-      let clockStr = '--:--'
+    onResume() {
       try {
-        const h = this.timeSensor.getHours()
-        const m = this.timeSensor.getMinutes()
-        clockStr = `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}`
+        localStorage.setItem('wearmap_ui_open', '1')
+      } catch (e) {}
+      this.clearWatchNotifications()
+    },
+
+    onDestroy() {
+      if (this.haptics) this.haptics.destroy()
+      if (this.state.clockTimer) {
+        clearInterval(this.state.clockTimer)
+        this.state.clockTimer = null
+      }
+      this.request({ method: 'STOP_LIVE_SYNC', params: {} }).catch(() => {})
+      try {
+        offGesture()
       } catch (e) {}
       try {
-        if (this.batterySensor) {
-          const pct = this.batterySensor.getCurrent()
-          if (typeof pct === 'number' && !isNaN(pct)) {
-            return `${clockStr} · ${Math.round(pct)}%`
-          }
+        resetPageBrightTime()
+      } catch (e) {}
+      try {
+        localStorage.setItem('wearmap_ui_open', '0')
+      } catch (e) {}
+      this.ensureStandbyService()
+    },
+
+    clearWatchNotifications() {
+      try {
+        const ids = getAllNotifications()
+        if (ids && ids.length) cancelNotification(ids)
+      } catch (e) {}
+    },
+
+    ensureStandbyService() {
+      try {
+        const running = getAllAppServices()
+        if (running && running.indexOf(SERVICE_FILE) !== -1) return
+        const perms = ['device:os.bg_service', 'device:os.notification']
+        const st = queryPermission({ permissions: perms })
+        const needReq = !st || st[0] !== 2 || st[1] !== 2
+        if (needReq) {
+          requestPermission({
+            permissions: perms,
+            callback: (res) => {
+              if (res && res[0] === 2) {
+                try {
+                  startAppService({ file: SERVICE_FILE, reload: true, complete_func: () => {} })
+                } catch (e) {}
+              }
+            }
+          })
+        } else {
+          startAppService({ file: SERVICE_FILE, reload: true, complete_func: () => {} })
         }
       } catch (e) {}
-      return clockStr
+    },
+
+    getTopMetaStr() {
+      return formatTopMeta(this.timeSensor, this.batterySensor)
+    },
+
+    toggleMode() {
+      if (!this.hud) return
+      const nextMode = this.hud.mode === 'map' ? 'hud' : 'map'
+      setHudMode(hmUI, this.hud, nextMode)
+      try {
+        localStorage.setItem('wearmap_mode', nextMode)
+      } catch (e) {}
+      if (nextMode === 'map' && !this.hud.hasMapSrc && this.state.live && this.state.live.active) {
+        this.request({ method: 'REQUEST_MAP_NOW', params: {} }).catch(() => {})
+      }
     },
 
     isVibActive() {
@@ -117,86 +223,16 @@ Page(
       }
     },
 
-    clearHapticTimer() {
-      if (this.state.hapticTimer) {
-        clearTimeout(this.state.hapticTimer)
-        this.state.hapticTimer = null
-      }
-    },
-
-    pulseOnce(scene) {
-      try {
-        this.vibrator.stop()
-        this.vibrator.setMode(scene)
-        this.vibrator.start()
-      } catch (e) {}
-    },
-
-    buzzPattern(maneuver, urgent) {
-      if (!this.isVibActive() || !this.vibrator) return
-      this.clearHapticTimer()
-      const m = String(maneuver || 'straight').toLowerCase()
-      const isRight =
-        m === 'right' ||
-        m === 'slight_right' ||
-        m === 'sharp_right' ||
-        m === 'fork_right' ||
-        m === 'merge_right' ||
-        m === 'uturn_right' ||
-        m === 'roundabout_1' ||
-        m === 'arrive_right'
-      const isLeft =
-        m === 'left' ||
-        m === 'slight_left' ||
-        m === 'sharp_left' ||
-        m === 'fork_left' ||
-        m === 'merge_left' ||
-        m === 'uturn_left' ||
-        m === 'roundabout_3' ||
-        m === 'arrive_left'
-
-      if (urgent || m.startsWith('arrive')) {
-        this.pulseOnce(VIBRATOR_SCENE_SHORT_STRONG)
-        this.state.hapticTimer = setTimeout(() => {
-          this.state.hapticTimer = null
-          this.pulseOnce(VIBRATOR_SCENE_SHORT_STRONG)
-        }, 260)
-        return
-      }
-
-      if (isRight) {
-        this.pulseOnce(VIBRATOR_SCENE_SHORT_MIDDLE)
-        this.state.hapticTimer = setTimeout(() => {
-          this.state.hapticTimer = null
-          this.pulseOnce(VIBRATOR_SCENE_SHORT_MIDDLE)
-        }, 220)
-        return
-      }
-
-      if (isLeft) {
-        this.pulseOnce(VIBRATOR_SCENE_SHORT_STRONG)
-        return
-      }
-
-      this.pulseOnce(VIBRATOR_SCENE_SHORT_LIGHT)
-    },
-
-    onDestroy() {
-      this.clearHapticTimer()
-      if (this.state.clockTimer) {
-        clearInterval(this.state.clockTimer)
-        this.state.clockTimer = null
-      }
-      this.request({ method: 'STOP_LIVE_SYNC', params: {} }).catch(() => {})
-      try {
-        if (this.vibrator) this.vibrator.stop()
-      } catch (e) {}
-      try {
-        offGesture()
-      } catch (e) {}
-      try {
-        resetPageBrightTime()
-      } catch (e) {}
+    onReceivedFile(file) {
+      if (!file) return
+      file.on('change', (ev) => {
+        if (ev && ev.data && ev.data.readyState === 'transferred') {
+          const params = file.params || {}
+          if (params.type === 'image' && file.filePath && this.hud) {
+            setHudMapSrc(hmUI, this.hud, file.filePath)
+          }
+        }
+      })
     },
 
     onCall(req) {
@@ -210,17 +246,10 @@ Page(
       this.request({ method: 'GET_NAV_STATE', params: {} })
         .then((res) => {
           if (!res) return
-          if (typeof res.bridgeConnected === 'boolean') {
-            this.state.bridgeConnected = res.bridgeConnected
-          }
-          if (typeof res.vibEnabled === 'boolean') {
-            this.state.vibEnabled = res.vibEnabled
-          }
-          if (res.live) {
-            this.applyState(res.live)
-          } else {
-            this.renderHud()
-          }
+          if (typeof res.bridgeConnected === 'boolean') this.state.bridgeConnected = res.bridgeConnected
+          if (typeof res.vibEnabled === 'boolean') this.state.vibEnabled = res.vibEnabled
+          if (res.live) this.applyState(res.live)
+          else this.renderHud()
           if (showToastOnTap && (!this.state.live || !this.state.live.active)) {
             hmUI.showToast({
               text: this.state.bridgeConnected ? 'Đã đồng bộ — chờ GG Maps' : 'Chưa thấy WearMap Bridge'
@@ -228,36 +257,6 @@ Page(
           }
         })
         .catch(() => {})
-    },
-
-    buzzOttAlert(isCall) {
-      if (!this.isVibActive() || !this.vibrator) return
-      this.clearHapticTimer()
-      if (isCall) {
-        this.pulseOnce(VIBRATOR_SCENE_SHORT_STRONG)
-        this.state.hapticTimer = setTimeout(() => {
-          this.pulseOnce(VIBRATOR_SCENE_SHORT_STRONG)
-          this.state.hapticTimer = setTimeout(() => {
-            this.state.hapticTimer = null
-            this.pulseOnce(VIBRATOR_SCENE_SHORT_STRONG)
-          }, 300)
-        }, 300)
-      } else {
-        this.pulseOnce(VIBRATOR_SCENE_SHORT_MIDDLE)
-      }
-    },
-
-    normalizeThresholds(raw) {
-      if (!Array.isArray(raw) || !raw.length) return [200, 50, 20]
-      const out = []
-      for (let i = 0; i < raw.length; i++) {
-        const n = Number(raw[i])
-        if (!isNaN(n) && n >= 10 && n <= 5000 && out.indexOf(n) === -1) {
-          out.push(n)
-        }
-      }
-      out.sort((a, b) => b - a)
-      return out.length ? out : [200, 50, 20]
     },
 
     applyState(payload) {
@@ -269,58 +268,22 @@ Page(
       }
       this.state.live = payload
 
-      const ott = payload.ottAlert
-      if (ott && ott.id && ott.id !== this.state.lastOttAlertId) {
-        this.state.lastOttAlertId = ott.id
-        const prefix = ott.isCall ? 'Cuộc gọi ' : ''
-        hmUI.showToast({ text: `${prefix}${ott.app || 'Tin nhắn'}: ${ott.sender || ''}` })
-        this.buzzOttAlert(Boolean(ott.isCall))
-      }
-
       const active = Boolean(payload.active)
       this.applyBrightPolicy(active)
 
-      if (active) {
-        const thresholds = this.normalizeThresholds(payload.alertThresholds)
-        const meters =
-          typeof payload.distNextMeters === 'number' && payload.distNextMeters > 0
-            ? payload.distNextMeters
-            : parseDistMeters(payload.distNext)
-        const maneuver = payload.maneuver || 'straight'
-        const cueSig = `${maneuver}|${payload.street || ''}`
-        if (cueSig !== this.state.lastCueSig) {
-          const maxThresh = thresholds[0] || 200
-          this.state.turnMaxMeters = Math.max(maxThresh, Math.min(1000, meters || 500))
-          this.state.triggeredThresholds = {}
-          if (this.state.lastCueSig) {
-            this.buzzPattern(maneuver, false)
-          }
-          this.state.lastCueSig = cueSig
-        }
-        if (meters !== null && meters > 0) {
-          // Iterate smallest -> largest threshold so the most urgent newly crossed threshold wins
-          const closestThresh = thresholds[thresholds.length - 1]
-          for (let i = thresholds.length - 1; i >= 0; i--) {
-            const t = thresholds[i]
-            if (meters <= t && !this.state.triggeredThresholds[t]) {
-              for (let j = i; j >= 0; j--) {
-                this.state.triggeredThresholds[thresholds[j]] = true
-              }
-              if (t === closestThresh || t <= 30) {
-                this.buzzPattern(maneuver, true)
-              } else if (t <= 80) {
-                this.buzzPattern(maneuver, false)
-              } else if (this.isVibActive() && this.vibrator) {
-                this.pulseOnce(VIBRATOR_SCENE_SHORT_LIGHT)
-              }
-              break
-            }
-          }
-        }
-      } else {
-        this.clearHapticTimer()
-        this.state.lastCueSig = ''
-        this.state.triggeredThresholds = {}
+      const cues = evaluateNavCues(this.state.cueState, payload)
+      this.state.turnMaxMeters = this.state.cueState.turnMaxMeters
+
+      if (cues.ottToast) {
+        hmUI.showToast({ text: cues.ottToast })
+        if (this.isVibActive() && this.haptics) this.haptics.playOtt(cues.ottIsCall)
+      }
+      if (this.isVibActive() && this.haptics && cues.buzzMode) {
+        if (cues.buzzMode === 'turn_urgent') this.haptics.playTurn(cues.maneuver, true)
+        else if (cues.buzzMode === 'turn_normal') this.haptics.playTurn(cues.maneuver, false)
+        else if (cues.buzzMode === 'light') this.haptics.playLight()
+      } else if (!active && this.haptics) {
+        this.haptics.clear()
       }
 
       this.renderHud()

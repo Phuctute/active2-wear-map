@@ -38,6 +38,7 @@ class MapsAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null || event.packageName?.toString() != MAPS_PKG) return
+        BridgeForegroundService.ensureRunning(this)
         if (!NavStateStore.active) return
 
         val now = System.currentTimeMillis()
@@ -51,8 +52,9 @@ class MapsAccessibilityService : AccessibilityService() {
         } ?: return
 
         val texts = mutableListOf<String>()
+        val seen = HashSet<String>()
         try {
-            collectTexts(root, 0, texts)
+            collectTexts(root, 0, texts, seen)
         } catch (_: Exception) {}
 
         var foundEta = ""
@@ -91,8 +93,15 @@ class MapsAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun collectTexts(node: AccessibilityNodeInfo?, depth: Int, out: MutableList<String>) {
-        if (node == null || depth > 18 || out.size >= 120) return
+    private fun collectTexts(
+        node: AccessibilityNodeInfo?,
+        depth: Int,
+        out: MutableList<String>,
+        seen: HashSet<String>
+    ) {
+        if (node == null || depth > 14 || out.size >= 100) return
+        val visible = try { node.isVisibleToUser } catch (_: Exception) { true }
+        if (!visible) return
         val rawText = try {
             (node.text?.toString() ?: node.contentDescription?.toString() ?: "")
                 .replace('\u00a0', ' ')
@@ -101,13 +110,13 @@ class MapsAccessibilityService : AccessibilityService() {
         } catch (_: Exception) {
             ""
         }
-        if (rawText.isNotEmpty() && rawText.length <= 80 && !out.contains(rawText)) {
+        if (rawText.isNotEmpty() && rawText.length <= 80 && seen.add(rawText)) {
             out.add(rawText)
         }
         val count = try { node.childCount } catch (_: Exception) { 0 }
         for (i in 0 until count) {
             val child = try { node.getChild(i) } catch (_: Exception) { null } ?: continue
-            collectTexts(child, depth + 1, out)
+            collectTexts(child, depth + 1, out, seen)
         }
     }
 

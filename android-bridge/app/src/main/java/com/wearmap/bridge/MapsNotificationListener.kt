@@ -14,6 +14,13 @@ class MapsNotificationListener : NotificationListenerService() {
 
     companion object {
         private const val MAPS_PKG = "com.google.android.apps.maps"
+        private val OTT_APPS = mapOf(
+            "com.zing.zalo" to "Zalo",
+            "com.facebook.orca" to "Messenger",
+            "org.telegram.messenger" to "Telegram",
+            "com.whatsapp" to "WhatsApp",
+            "com.viber.voip" to "Viber"
+        )
         private val DIST_REGEX = Regex("""(\d+(?:[.,]\d+)?\s*(?:km|m|mi|ft))""", RegexOption.IGNORE_CASE)
         private val ETA_REGEX = Regex(
             """(\d+\s*(?:giờ|gio|hrs?|g|h)\s*\d+\s*(?:phút|phut|mins?|ph|p|m)(?![\p{L}])|\d+\s*(?:giờ|gio|hrs?)(?![\p{L}])|\d+\s*(?:phút|phut|mins?|ph)(?![\p{L}]))""",
@@ -33,8 +40,28 @@ class MapsNotificationListener : NotificationListenerService() {
             raw?.replace('\u00a0', ' ')?.replace('\u202f', ' ')?.trim().orEmpty()
     }
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        BridgeForegroundService.ensureRunning(this)
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn == null || sbn.packageName != MAPS_PKG) return
+        if (sbn == null) return
+        val pkg = sbn.packageName ?: return
+        val ottLabel = OTT_APPS[pkg]
+        if (ottLabel != null && NavStateStore.active) {
+            val extras = sbn.notification?.extras ?: return
+            val sender = cleanSpace(extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+            val msg = cleanSpace(extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+            val isCall = sbn.notification.category == Notification.CATEGORY_CALL ||
+                msg.lowercase().contains("cuộc gọi") || msg.lowercase().contains("calling")
+            if (sender.isNotBlank() || msg.isNotBlank()) {
+                NavStateStore.updateOttAlert(ottLabel, sender.ifBlank { ottLabel }, msg, isCall)
+            }
+            return
+        }
+        if (pkg != MAPS_PKG) return
+        BridgeForegroundService.ensureRunning(this)
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
 
@@ -109,11 +136,13 @@ class MapsNotificationListener : NotificationListenerService() {
             }
         }
 
+        val distMeters = parseMetersInt(distNext)
         NavStateStore.debugNotif = allFields.take(4).joinToString(" / ").take(120)
 
         NavStateStore.updateNavigation(
             isActive = true,
             dist = distNext,
+            distMeters = distMeters,
             streetName = street,
             turnType = maneuver,
             etaStr = etaInfo.first,
@@ -294,6 +323,18 @@ class MapsNotificationListener : NotificationListenerService() {
     private fun extractDistance(src: String): String? {
         val m = DIST_REGEX.find(src) ?: return null
         return m.groupValues[1].replace(",", ".").trim()
+    }
+
+    private fun parseMetersInt(distStr: String): Int? {
+        val m = Regex("""(\d+(?:\.\d+)?)\s*(km|mi|ft|m)""", RegexOption.IGNORE_CASE)
+            .find(distStr.replace(",", ".")) ?: return null
+        val v = m.groupValues[1].toDoubleOrNull() ?: return null
+        return when (m.groupValues[2].lowercase()) {
+            "km" -> (v * 1000).toInt()
+            "mi" -> (v * 1609.34).toInt()
+            "ft" -> (v * 0.3048).toInt()
+            else -> v.toInt()
+        }
     }
 
     private fun extractStreet(title: String, text: String, bigText: String): String {

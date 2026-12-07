@@ -5,8 +5,8 @@
     "appName": "WearMap",
     "appType": "app",
     "version": {
-      "code": 27,
-      "name": "6.5.0"
+      "code": 28,
+      "name": "7.0.0"
     },
     "icon": "icon.png",
     "vender": "active2-dev",
@@ -15,7 +15,9 @@
   "permissions": [
     "device:os.geolocation",
     "data:os.device.info",
-    "device:os.local_storage"
+    "device:os.local_storage",
+    "device:os.bg_service",
+    "device:os.notification"
   ],
   "runtime": {
     "apiVersion": {
@@ -54,6 +56,11 @@
                 "type": "js"
               }
             }
+          ]
+        },
+        "app-service": {
+          "services": [
+            "app-service/index"
           ]
         },
         "app-side": {

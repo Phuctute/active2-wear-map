@@ -31,6 +31,14 @@ class BridgeForegroundService : Service(), LocationListener {
         const val CHANNEL_ID = "wearmap_bridge"
         const val ACTION_REFRESH_LOCATION = "com.wearmap.bridge.REFRESH_LOC"
         @Volatile var isRunning: Boolean = false
+
+        fun ensureRunning(ctx: Context) {
+            if (isRunning) return
+            val intent = Intent(ctx, BridgeForegroundService::class.java)
+            try {
+                ContextCompat.startForegroundService(ctx, intent)
+            } catch (_: Exception) {}
+        }
     }
 
     private var serverSocket: ServerSocket? = null
@@ -50,6 +58,8 @@ class BridgeForegroundService : Service(), LocationListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_REFRESH_LOCATION) {
             startForegroundSafe()
+            startLocationUpdates()
+        } else if (locationManager == null) {
             startLocationUpdates()
         }
         return START_STICKY
@@ -91,7 +101,7 @@ class BridgeForegroundService : Service(), LocationListener {
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("WearMap Nav đang chạy")
-            .setContentText("Sẵn sàng đồng bộ chỉ đường Google Maps → Active 2")
+            .setContentText("Tự động đồng bộ Google Maps & mini-map → Active 2")
             .setSmallIcon(android.R.drawable.ic_menu_directions)
             .setContentIntent(openIntent)
             .setOngoing(true)
@@ -112,7 +122,14 @@ class BridgeForegroundService : Service(), LocationListener {
             } else {
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
             }
-            startForeground(101, notification, fgsType)
+            try {
+                startForeground(101, notification, fgsType)
+            } catch (_: SecurityException) {
+                // Fallback when auto-started from background listener without always-allow location
+                try {
+                    startForeground(101, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+                } catch (_: Exception) {}
+            }
         } else {
             startForeground(101, notification)
         }
@@ -125,16 +142,26 @@ class BridgeForegroundService : Service(), LocationListener {
         locationManager = lm
         try {
             lm.removeUpdates(this)
+            val last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+            if (last != null) {
+                NavStateStore.updateLocation(
+                    last.latitude,
+                    last.longitude,
+                    if (last.hasBearing()) last.bearing else null,
+                    0f
+                )
+            }
             if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 3f, this)
+                // minDistance = 0f ensures stationary zero-speed callbacks arrive instead of sticking on old speed
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1500L, 0f, this)
             }
         } catch (_: SecurityException) {}
     }
 
     override fun onLocationChanged(location: Location) {
-        if (location.hasSpeed()) {
-            NavStateStore.updateSpeed(location.speed)
-        }
+        val spd = if (location.hasSpeed()) location.speed else 0f
+        val brg = if (location.hasBearing()) location.bearing else null
+        NavStateStore.updateLocation(location.latitude, location.longitude, brg, spd)
     }
 
     private fun startHttpServer() {
@@ -156,8 +183,31 @@ class BridgeForegroundService : Service(), LocationListener {
 
     private fun handleClient(socket: Socket) {
         try {
-            socket.soTimeout = 3000
-            readHttpHead(socket.getInputStream())
+            socket.soTimeout = 3500
+            val path = readHttpPath(socket.getInputStream())
+            val out = socket.getOutputStream()
+            if (path.startsWith("/map.png")) {
+                val trail = NavStateStore.getTrailSnapshot()
+                val pngBytes = MiniMapRenderer.renderPng(
+                    NavStateStore.lat,
+                    NavStateStore.lon,
+                    NavStateStore.bearing,
+                    trail
+                )
+                val headers = buildString {
+                    append("HTTP/1.1 200 OK\r\n")
+                    append("Content-Type: image/png\r\n")
+                    append("Access-Control-Allow-Origin: *\r\n")
+                    append("Cache-Control: no-store\r\n")
+                    append("Content-Length: ").append(pngBytes.size).append("\r\n")
+                    append("Connection: close\r\n\r\n")
+                }
+                out.write(headers.toByteArray(StandardCharsets.UTF_8))
+                out.write(pngBytes)
+                out.flush()
+                return
+            }
+
             val bodyBytes = NavStateStore.toJson().toByteArray(StandardCharsets.UTF_8)
             val headers = buildString {
                 append("HTTP/1.1 200 OK\r\n")
@@ -167,7 +217,6 @@ class BridgeForegroundService : Service(), LocationListener {
                 append("Content-Length: ").append(bodyBytes.size).append("\r\n")
                 append("Connection: close\r\n\r\n")
             }
-            val out = socket.getOutputStream()
             out.write(headers.toByteArray(StandardCharsets.UTF_8))
             out.write(bodyBytes)
             out.flush()
@@ -179,7 +228,7 @@ class BridgeForegroundService : Service(), LocationListener {
         }
     }
 
-    private fun readHttpHead(input: InputStream) {
+    private fun readHttpPath(input: InputStream): String {
         val buf = ByteArrayOutputStream()
         var prev = 0
         var crlf = 0
@@ -197,5 +246,8 @@ class BridgeForegroundService : Service(), LocationListener {
             }
             prev = b
         }
+        val firstLine = buf.toString(StandardCharsets.UTF_8.name()).lineSequence().firstOrNull().orEmpty()
+        val parts = firstLine.split(' ')
+        return if (parts.size >= 2) parts[1] else "/"
     }
 }

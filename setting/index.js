@@ -1,13 +1,13 @@
 AppSettingsPage({
   build(props) {
     const { settingsStorage } = props
-    const bridgeRaw = settingsStorage.getItem('bridge_enabled')
-    const bridgeEnabled = bridgeRaw === null || bridgeRaw === undefined ? true : bridgeRaw === true || bridgeRaw === 'true'
-    const vibRaw = settingsStorage.getItem('vib_enabled')
-    const vibEnabled = vibRaw === null || vibRaw === undefined ? true : vibRaw === true || vibRaw === 'true'
+    const readBool = (k, def = true) => {
+      const raw = settingsStorage.getItem(k)
+      return raw === null || raw === undefined ? def : raw === true || raw === 'true'
+    }
     const bridgeStatus =
       settingsStorage.getItem('bridge_status') ||
-      'Chưa kết nối WearMap Nav Bridge (mở app WearMap trên Android)'
+      'Chưa kết nối WearMap Bridge (mở Google Maps hoặc WearMap trên Android)'
 
     return View(
       {
@@ -21,18 +21,28 @@ AppSettingsPage({
       [
         Section(
           {
-            title: 'WearMap Nav v4 — Google Maps Turn-by-Turn'
+            title: 'WearMap Nav v7.0 — Google Maps + Mini-Map'
           },
           [
             Toggle({
               label: 'Tự động đồng bộ Google Maps',
               settingsKey: 'bridge_enabled',
-              value: bridgeEnabled
+              value: readBool('bridge_enabled', true)
+            }),
+            Toggle({
+              label: 'Hiển thị nền Mini-map trên đồng hồ',
+              settingsKey: 'map_enabled',
+              value: readBool('map_enabled', true)
+            }),
+            Toggle({
+              label: 'Tự bật / nhắc mở HUD khi chạy Maps',
+              settingsKey: 'auto_wake',
+              value: readBool('auto_wake', true)
             }),
             Toggle({
               label: 'Rung cổ tay khi sắp rẽ',
               settingsKey: 'vib_enabled',
-              value: vibEnabled
+              value: readBool('vib_enabled', true)
             }),
             Text(
               {
