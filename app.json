@@ -5,12 +5,12 @@
     "appName": "WearMap",
     "appType": "app",
     "version": {
-      "code": 1,
-      "name": "1.0.0"
+      "code": 2,
+      "name": "2.0.0"
     },
     "icon": "icon.png",
     "vender": "active2-dev",
-    "description": "Wear OS style map and turn-by-turn navigation for Amazfit Active 2"
+    "description": "Wear OS style map and Google Maps live navigation for Amazfit Active 2"
   },
   "permissions": [
     "device:os.geolocation",

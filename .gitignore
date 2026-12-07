@@ -1,0 +1,7 @@
+node_modules/
+dist/*.zab
+dist/*.zip
+!dist/WearMap-preview-active2.zip
+android-bridge/.gradle/
+android-bridge/build/
+android-bridge/app/build/

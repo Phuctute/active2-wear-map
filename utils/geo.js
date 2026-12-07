@@ -34,6 +34,17 @@ export function haversineMeters(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
+export function bearingDegrees(lat1, lon1, lat2, lon2) {
+  const toRad = Math.PI / 180
+  const phi1 = lat1 * toRad
+  const phi2 = lat2 * toRad
+  const dLon = (lon2 - lon1) * toRad
+  const y = Math.sin(dLon) * Math.cos(phi2)
+  const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon)
+  const brng = (Math.atan2(y, x) * 180) / Math.PI
+  return (brng + 360) % 360
+}
+
 export function formatDist(meters) {
   if (meters == null || isNaN(meters)) return '--'
   if (meters < 1000) return `${Math.max(10, Math.round(meters / 10) * 10)} m`
@@ -48,6 +59,15 @@ export function formatEta(seconds) {
   const h = Math.floor(mins / 60)
   const m = mins % 60
   return m > 0 ? `${h}g ${m}p` : `${h} gio`
+}
+
+export function formatEtaShort(seconds) {
+  if (seconds == null || isNaN(seconds)) return '--'
+  const mins = Math.max(1, Math.round(seconds / 60))
+  if (mins < 60) return `${mins} min`
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return m > 0 ? `${h}h ${m < 10 ? '0' : ''}${m}m` : `${h}h`
 }
 
 export function maneuverInfo(type, modifier) {

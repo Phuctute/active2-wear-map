@@ -5,9 +5,9 @@ const MODE_OPTIONS = [
 ]
 
 const STYLE_OPTIONS = [
+  { name: 'Tối AMOLED (giống Wear OS)', value: 'dark' },
   { name: 'Sáng (kiểu Google Maps)', value: 'voyager' },
-  { name: 'OpenStreetMap chuẩn', value: 'osm' },
-  { name: 'Tối (AMOLED)', value: 'dark' }
+  { name: 'OpenStreetMap chuẩn', value: 'osm' }
 ]
 
 AppSettingsPage({
@@ -16,54 +16,70 @@ AppSettingsPage({
     const destValue = settingsStorage.getItem('dest_input') || ''
     const originValue = settingsStorage.getItem('origin_input') || ''
     const modeValue = settingsStorage.getItem('nav_mode') || 'driving'
-    const styleValue = settingsStorage.getItem('map_style') || 'voyager'
-    const statusText = settingsStorage.getItem('nav_status') || 'Sẵn sàng. Nhập điểm đến rồi bấm Bắt đầu.'
+    const styleValue = settingsStorage.getItem('map_style') || 'dark'
+    const bridgeRaw = settingsStorage.getItem('bridge_enabled')
+    const bridgeEnabled = bridgeRaw === null || bridgeRaw === undefined ? true : bridgeRaw === true || bridgeRaw === 'true'
+    const bridgeStatus = settingsStorage.getItem('bridge_status') || 'Chưa kết nối WearMap Bridge (mở app WearMap Bridge trên Android)'
+    const statusText = settingsStorage.getItem('nav_status') || 'Sẵn sàng. Mở Google Maps hoặc nhập điểm đến bên dưới.'
     const summaryText = settingsStorage.getItem('route_summary') || 'Chưa có lộ trình'
 
     return View(
       {
         style: {
           padding: '16px',
-          backgroundColor: '#f5f7fa',
+          backgroundColor: '#0f172a',
           minHeight: '100vh'
         }
       },
       [
         Section(
           {
-            title: 'WearMap — Chỉ đường Active 2'
+            title: 'WearMap v2 — Google Maps Sync'
           },
           [
+            Toggle({
+              label: 'Tự động đồng bộ từ Google Maps (WearMap Bridge)',
+              settingsKey: 'bridge_enabled',
+              value: bridgeEnabled
+            }),
             Text(
               {
                 paragraph: true,
-                style: { color: '#4a5568', fontSize: '13px', marginBottom: '8px' }
+                style: { color: '#93c5fd', fontSize: '12px', marginBottom: '6px' }
               },
-              'Nhập tên địa điểm, tọa độ (21.0285, 105.8542) hoặc dán link Google Maps.'
+              bridgeStatus
             ),
-            TextInput({
-              label: 'Điểm đến',
-              placeholder: 'VD: Hồ Hoàn Kiếm, Hà Nội',
-              settingsKey: 'dest_input',
-              value: destValue
-            }),
-            TextInput({
-              label: 'Xuất phát (trống = GPS đồng hồ)',
-              placeholder: 'Để trống để dùng GPS đồng hồ',
-              settingsKey: 'origin_input',
-              value: originValue
+            Select({
+              label: 'Giao diện bản đồ',
+              settingsKey: 'map_style',
+              options: STYLE_OPTIONS,
+              value: styleValue
             }),
             Select({
               label: 'Phương tiện',
               settingsKey: 'nav_mode',
               options: MODE_OPTIONS,
               value: modeValue
+            })
+          ]
+        ),
+        Section(
+          {
+            title: 'Hoặc tìm đường thủ công',
+            style: { marginTop: '10px' }
+          },
+          [
+            TextInput({
+              label: 'Điểm đến',
+              placeholder: 'Tên địa điểm, tọa độ, hoặc link Google Maps',
+              settingsKey: 'dest_input',
+              value: destValue
             }),
-            Select({
-              label: 'Giao diện bản đồ',
-              settingsKey: 'map_style',
-              options: STYLE_OPTIONS,
-              value: styleValue
+            TextInput({
+              label: 'Xuất phát (trống = GPS)',
+              placeholder: 'Để trống để dùng GPS đồng hồ/điện thoại',
+              settingsKey: 'origin_input',
+              value: originValue
             })
           ]
         ),
@@ -90,7 +106,7 @@ AppSettingsPage({
                 const dest = (settingsStorage.getItem('dest_input') || '').trim()
                 const origin = (settingsStorage.getItem('origin_input') || '').trim()
                 const mode = settingsStorage.getItem('nav_mode') || 'driving'
-                const style = settingsStorage.getItem('map_style') || 'voyager'
+                const style = settingsStorage.getItem('map_style') || 'dark'
 
                 if (!dest) {
                   settingsStorage.setItem('nav_status', 'Vui lòng nhập điểm đến trước.')
@@ -107,8 +123,8 @@ AppSettingsPage({
             Button({
               label: 'Xóa lộ trình (Chỉ xem bản đồ)',
               style: {
-                backgroundColor: '#e2e8f0',
-                color: '#1e293b',
+                backgroundColor: '#334155',
+                color: '#f8fafc',
                 borderRadius: '10px',
                 padding: '10px'
               },
@@ -129,14 +145,14 @@ AppSettingsPage({
             Text(
               {
                 paragraph: true,
-                style: { color: '#1a73e8', fontSize: '14px', fontWeight: 'bold', marginBottom: '4px' }
+                style: { color: '#60a5fa', fontSize: '14px', fontWeight: 'bold', marginBottom: '4px' }
               },
               summaryText
             ),
             Text(
               {
                 paragraph: true,
-                style: { color: '#475569', fontSize: '13px' }
+                style: { color: '#cbd5e1', fontSize: '13px' }
               },
               statusText
             )
