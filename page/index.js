@@ -70,7 +70,164 @@ Page(
         color: 0x000000
       })
 
-      // Outer 360 bezel progress ring (inner edge r = 221px)
+      // Top Header (y: 28..54): tap to toggle wrist vibration
+      this.statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 158,
+        y: 36,
+        w: 10,
+        h: 10,
+        radius: 5,
+        color: 0x475569
+      })
+
+      this.topMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 173,
+        y: 28,
+        w: 124,
+        h: 26,
+        color: 0xcbd5e1,
+        text_size: 22,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: this.getTopMetaStr()
+      })
+
+      // Zone 1 — Hero Split inside upper chord (Left 160x160 Bold Arrow | Right Distance + Action)
+      this.heroCanvas = hmUI.createWidget(hmUI.widget.CANVAS, {
+        x: 52,
+        y: 68,
+        w: 160,
+        h: 160
+      })
+      drawTurnArrow(this.heroCanvas, 160, false, 'straight', getUrgencyTheme(false, 'straight', null))
+      this.state.lastArrowKey = '0|straight|idle'
+
+      this.roundaboutExitText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 108,
+        y: 122,
+        w: 48,
+        h: 44,
+        color: 0xffffff,
+        text_size: 36,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: ''
+      })
+
+      this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 204,
+        y: 88,
+        w: 186,
+        h: 76,
+        color: 0xffffff,
+        text_size: 56,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: 'WearMap'
+      })
+
+      this.actionSubText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 200,
+        y: 168,
+        w: 206,
+        h: 42,
+        color: 0xcbd5e1,
+        text_size: 28,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: 'Chờ lộ trình'
+      })
+
+      // Zone 2 — Full-Equator Street Band (widest part of 466x466 circle)
+      hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 34,
+        y: 226,
+        w: 398,
+        h: 2,
+        color: 0x243447
+      })
+
+      this.streetText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 34,
+        y: 232,
+        w: 398,
+        h: 74,
+        color: 0xffffff,
+        text_size: 30,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text_style: hmUI.text_style.WRAP,
+        text: 'Mở Google Maps trên ĐT và bấm Bắt đầu'
+      })
+
+      // Zone 3 — Tapered 2-Column Telemetry Deck (y: 310..398)
+      hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 48,
+        y: 310,
+        w: 370,
+        h: 2,
+        color: 0x243447
+      })
+
+      hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 232,
+        y: 324,
+        w: 2,
+        h: 72,
+        color: 0x243447
+      })
+
+      // Left column: ETA + Arrival
+      this.etaText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 68,
+        y: 320,
+        w: 158,
+        h: 44,
+        color: 0x22c55e,
+        text_size: 34,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: '-- min'
+      })
+
+      this.arrivalText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 96,
+        y: 366,
+        w: 130,
+        h: 30,
+        color: 0xcbd5e1,
+        text_size: 22,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: 'Bridge'
+      })
+
+      // Right column: Remaining Distance + Live Speed
+      this.remDistText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 240,
+        y: 320,
+        w: 158,
+        h: 44,
+        color: 0x38bdf8,
+        text_size: 34,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: '-- km'
+      })
+
+      this.speedText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 240,
+        y: 366,
+        w: 130,
+        h: 30,
+        color: 0xcbd5e1,
+        text_size: 22,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: 'Chạm đồng bộ'
+      })
+
+      // Outer 360 bezel progress ring (rendered last on perimeter; inner edge r = 221px)
       this.arcTrack = hmUI.createWidget(hmUI.widget.ARC, {
         x: 2,
         y: 2,
@@ -95,163 +252,6 @@ Page(
         color: 0x10b981
       })
       this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
-
-      // Top Header (y: 28..52): tap to toggle wrist vibration
-      this.statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 162,
-        y: 36,
-        w: 8,
-        h: 8,
-        radius: 4,
-        color: 0x475569
-      })
-
-      this.topMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 173,
-        y: 28,
-        w: 120,
-        h: 24,
-        color: 0x94a3b8,
-        text_size: 20,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: this.getTopMetaStr()
-      })
-
-      // Zone 2 — Wide Equator Split (Left Arrow 140x140 | Right Distance + Action)
-      this.heroCanvas = hmUI.createWidget(hmUI.widget.CANVAS, {
-        x: 72,
-        y: 92,
-        w: 140,
-        h: 140
-      })
-      drawTurnArrow(this.heroCanvas, 140, false, 'straight', getUrgencyTheme(false, 'straight', null))
-      this.state.lastArrowKey = '0|straight|idle'
-
-      this.roundaboutExitText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 118,
-        y: 138,
-        w: 48,
-        h: 42,
-        color: 0xffffff,
-        text_size: 34,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: ''
-      })
-
-      this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 218,
-        y: 100,
-        w: 180,
-        h: 66,
-        color: 0xffffff,
-        text_size: 50,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: 'WearMap'
-      })
-
-      this.actionSubText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 218,
-        y: 170,
-        w: 180,
-        h: 36,
-        color: 0x94a3b8,
-        text_size: 24,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: 'Chờ lộ trình'
-      })
-
-      // Zone 3 — Spacious Street Band (y: 238..310)
-      hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 68,
-        y: 238,
-        w: 330,
-        h: 2,
-        color: 0x1e293b
-      })
-
-      this.streetText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 58,
-        y: 244,
-        w: 350,
-        h: 66,
-        color: 0xf8fafc,
-        text_size: 26,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text_style: hmUI.text_style.WRAP,
-        text: 'Mở Google Maps trên ĐT và bấm Bắt đầu'
-      })
-
-      // Zone 4 — Symmetrical 2-Column Telemetry Deck (y: 316..396)
-      hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 88,
-        y: 316,
-        w: 290,
-        h: 2,
-        color: 0x1e293b
-      })
-
-      hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 232,
-        y: 328,
-        w: 2,
-        h: 64,
-        color: 0x1e293b
-      })
-
-      // Left column: ETA + Arrival
-      this.etaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 92,
-        y: 326,
-        w: 134,
-        h: 38,
-        color: 0x22c55e,
-        text_size: 30,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: '-- min'
-      })
-
-      this.arrivalText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 98,
-        y: 366,
-        w: 128,
-        h: 26,
-        color: 0x94a3b8,
-        text_size: 20,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: 'Bridge'
-      })
-
-      // Right column: Remaining Distance + Live Speed
-      this.remDistText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 240,
-        y: 326,
-        w: 134,
-        h: 38,
-        color: 0x38bdf8,
-        text_size: 30,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: '-- km'
-      })
-
-      this.speedText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 240,
-        y: 366,
-        w: 128,
-        h: 26,
-        color: 0x94a3b8,
-        text_size: 20,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: 'Chạm đồng bộ'
-      })
 
       const onTopTap = () => this.toggleVib()
       this.statusDot.addEventListener(hmUI.event.CLICK_UP, onTopTap)
@@ -497,7 +497,7 @@ Page(
       const arrowKey = `${active ? 1 : 0}|${maneuver}|${theme.tier}`
       if (arrowKey !== this.state.lastArrowKey) {
         this.state.lastArrowKey = arrowKey
-        drawTurnArrow(this.heroCanvas, 140, active, maneuver, theme)
+        drawTurnArrow(this.heroCanvas, 160, active, maneuver, theme)
       }
       this.roundaboutExitText.setProperty(hmUI.prop.TEXT, active ? getRoundaboutExit(maneuver) : '')
 
@@ -554,7 +554,14 @@ Page(
           : rawStreet
 
       this.statusDot.setProperty(hmUI.prop.COLOR, theme.ring)
-      this.setDistSize(hasDist ? (primaryVal.length >= 6 ? 42 : 50) : 36)
+      const distFontSize = !hasDist
+        ? 38
+        : primaryVal.length <= 4
+        ? 62
+        : primaryVal.length <= 6
+        ? 54
+        : 44
+      this.setDistSize(distFontSize)
       this.distText.setProperty(hmUI.prop.COLOR, theme.distColor)
       this.distText.setProperty(hmUI.prop.TEXT, primaryVal)
       this.actionSubText.setProperty(hmUI.prop.TEXT, actionSubVal)
