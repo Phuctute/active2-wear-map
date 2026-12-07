@@ -36,6 +36,7 @@ Page(
       lastArcEnd: -999,
       lastArcColor: -1,
       lastTopMeta: '',
+      lastDistSize: 50,
       clockTimer: null,
       hapticTimer: null
     },
@@ -69,7 +70,7 @@ Page(
         color: 0x000000
       })
 
-      // Outer 360 bezel progress ring (inner edge r = 221px; all widgets stay <= 214px)
+      // Outer 360 bezel progress ring (inner edge r = 221px)
       this.arcTrack = hmUI.createWidget(hmUI.widget.ARC, {
         x: 2,
         y: 2,
@@ -95,7 +96,7 @@ Page(
       })
       this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
 
-      // Minimal top meta (tap to toggle wrist vibration)
+      // Top Header (y: 28..52): tap to toggle wrist vibration
       this.statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
         x: 162,
         y: 36,
@@ -117,87 +118,139 @@ Page(
         text: this.getTopMetaStr()
       })
 
-      // Open 180x180 hero turn arrow (~2x larger arrow stroke)
+      // Zone 2 — Wide Equator Split (Left Arrow 140x140 | Right Distance + Action)
       this.heroCanvas = hmUI.createWidget(hmUI.widget.CANVAS, {
-        x: 143,
-        y: 52,
-        w: 180,
-        h: 180
+        x: 72,
+        y: 92,
+        w: 140,
+        h: 140
       })
-      drawTurnArrow(this.heroCanvas, 180, false, 'straight', getUrgencyTheme(false, 'straight', null))
+      drawTurnArrow(this.heroCanvas, 140, false, 'straight', getUrgencyTheme(false, 'straight', null))
       this.state.lastArrowKey = '0|straight|idle'
 
       this.roundaboutExitText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 203,
-        y: 112,
-        w: 60,
-        h: 54,
+        x: 118,
+        y: 138,
+        w: 48,
+        h: 42,
         color: 0xffffff,
-        text_size: 42,
+        text_size: 34,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: ''
       })
 
-      // Giant 68px primary distance
       this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 53,
-        y: 234,
-        w: 360,
-        h: 68,
+        x: 218,
+        y: 100,
+        w: 180,
+        h: 66,
         color: 0xffffff,
-        text_size: 68,
+        text_size: 50,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: 'WearMap'
       })
 
-      // Borderless clean street instruction
-      this.streetText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 73,
-        y: 304,
-        w: 320,
-        h: 52,
-        color: 0xe2e8f0,
-        text_size: 26,
+      this.actionSubText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 218,
+        y: 170,
+        w: 180,
+        h: 36,
+        color: 0x94a3b8,
+        text_size: 24,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text_style: hmUI.text_style.WRAP,
-        text: 'Mở Google Maps trên ĐT'
+        text: 'Chờ lộ trình'
       })
 
+      // Zone 3 — Spacious Street Band (y: 238..310)
       hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 153,
-        y: 360,
-        w: 160,
+        x: 68,
+        y: 238,
+        w: 330,
         h: 2,
         color: 0x1e293b
       })
 
-      // Large green ETA · arrival
-      this.etaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 113,
-        y: 364,
-        w: 240,
-        h: 36,
-        color: 0x22c55e,
-        text_size: 32,
+      this.streetText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 58,
+        y: 244,
+        w: 350,
+        h: 66,
+        color: 0xf8fafc,
+        text_size: 26,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text: 'Đang kết nối...'
+        text_style: hmUI.text_style.WRAP,
+        text: 'Mở Google Maps trên ĐT và bấm Bắt đầu'
       })
 
-      // Compact remaining km + live speed
-      this.tripText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 143,
-        y: 399,
-        w: 180,
-        h: 24,
+      // Zone 4 — Symmetrical 2-Column Telemetry Deck (y: 316..396)
+      hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 88,
+        y: 316,
+        w: 290,
+        h: 2,
+        color: 0x1e293b
+      })
+
+      hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 232,
+        y: 328,
+        w: 2,
+        h: 64,
+        color: 0x1e293b
+      })
+
+      // Left column: ETA + Arrival
+      this.etaText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 92,
+        y: 326,
+        w: 134,
+        h: 38,
+        color: 0x22c55e,
+        text_size: 30,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: '-- min'
+      })
+
+      this.arrivalText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 98,
+        y: 366,
+        w: 128,
+        h: 26,
         color: 0x94a3b8,
         text_size: 20,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text: 'Chạm để đồng bộ'
+        text: 'Bridge'
+      })
+
+      // Right column: Remaining Distance + Live Speed
+      this.remDistText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 240,
+        y: 326,
+        w: 134,
+        h: 38,
+        color: 0x38bdf8,
+        text_size: 30,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: '-- km'
+      })
+
+      this.speedText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 240,
+        y: 366,
+        w: 128,
+        h: 26,
+        color: 0x94a3b8,
+        text_size: 20,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: 'Chạm đồng bộ'
       })
 
       const onTopTap = () => this.toggleVib()
@@ -209,9 +262,12 @@ Page(
       this.heroCanvas.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.roundaboutExitText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.distText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.actionSubText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.streetText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.etaText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.tripText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.arrivalText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.remDistText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.speedText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
 
       this.state.clockTimer = setInterval(() => {
         this.updateTopMeta()
@@ -423,6 +479,13 @@ Page(
       this.renderHud()
     },
 
+    setDistSize(size) {
+      if (this.state.lastDistSize !== size) {
+        this.state.lastDistSize = size
+        this.distText.setProperty(hmUI.prop.TEXT_SIZE, size)
+      }
+    },
+
     renderHud() {
       this.updateTopMeta()
       const live = this.state.live
@@ -434,7 +497,7 @@ Page(
       const arrowKey = `${active ? 1 : 0}|${maneuver}|${theme.tier}`
       if (arrowKey !== this.state.lastArrowKey) {
         this.state.lastArrowKey = arrowKey
-        drawTurnArrow(this.heroCanvas, 180, active, maneuver, theme)
+        drawTurnArrow(this.heroCanvas, 140, active, maneuver, theme)
       }
       this.roundaboutExitText.setProperty(hmUI.prop.TEXT, active ? getRoundaboutExit(maneuver) : '')
 
@@ -444,12 +507,17 @@ Page(
           this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
         }
         this.statusDot.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x22c55e : 0x475569)
+        this.setDistSize(38)
         this.distText.setProperty(hmUI.prop.COLOR, 0xffffff)
         this.distText.setProperty(hmUI.prop.TEXT, 'WearMap')
-        this.streetText.setProperty(hmUI.prop.TEXT, 'Mở Google Maps trên ĐT')
+        this.actionSubText.setProperty(hmUI.prop.TEXT, this.state.bridgeConnected ? 'Sẵn sàng' : 'Chờ Bridge')
+        this.streetText.setProperty(hmUI.prop.TEXT, 'Mở Google Maps trên ĐT và bấm Bắt đầu')
         this.etaText.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x22c55e : 0x94a3b8)
-        this.etaText.setProperty(hmUI.prop.TEXT, this.state.bridgeConnected ? 'Đã kết nối Bridge' : 'Chờ Bridge')
-        this.tripText.setProperty(hmUI.prop.TEXT, 'Chạm để đồng bộ')
+        this.etaText.setProperty(hmUI.prop.TEXT, this.state.bridgeConnected ? 'Đã nối' : 'Offline')
+        this.arrivalText.setProperty(hmUI.prop.TEXT, 'Bridge')
+        this.remDistText.setProperty(hmUI.prop.COLOR, 0x38bdf8)
+        this.remDistText.setProperty(hmUI.prop.TEXT, '-- km')
+        this.speedText.setProperty(hmUI.prop.TEXT, 'Chạm đồng bộ')
         return
       }
 
@@ -472,29 +540,34 @@ Page(
         this.arcFill.setProperty(hmUI.prop.COLOR, theme.ring)
       }
 
-      const primaryVal = live.distNext || maneuverFallbackLabel(maneuver)
+      const actionLabel = maneuverFallbackLabel(maneuver)
+      const hasDist = Boolean(live.distNext)
+      const primaryVal = hasDist ? live.distNext : actionLabel
+      const actionSubVal = hasDist ? actionLabel : 'Google Maps'
+
       const rawStreet = (live.street || '').trim()
       const streetVal =
-        !rawStreet || rawStreet.toLowerCase() === primaryVal.toLowerCase()
-          ? live.distNext
-            ? 'Theo tuyến đường Google Maps'
-            : 'Chuẩn bị chuyển hướng'
+        !rawStreet ||
+        rawStreet.toLowerCase() === primaryVal.toLowerCase() ||
+        rawStreet.toLowerCase() === actionSubVal.toLowerCase()
+          ? 'Theo tuyến đường Google Maps'
           : rawStreet
 
       this.statusDot.setProperty(hmUI.prop.COLOR, theme.ring)
+      this.setDistSize(hasDist ? (primaryVal.length >= 6 ? 42 : 50) : 36)
       this.distText.setProperty(hmUI.prop.COLOR, theme.distColor)
       this.distText.setProperty(hmUI.prop.TEXT, primaryVal)
+      this.actionSubText.setProperty(hmUI.prop.TEXT, actionSubVal)
       this.streetText.setProperty(hmUI.prop.TEXT, streetVal)
 
-      const topRow = [live.eta, live.arrival].filter(Boolean).join(' · ')
       this.etaText.setProperty(hmUI.prop.COLOR, 0x22c55e)
-      this.etaText.setProperty(hmUI.prop.TEXT, topRow || 'Đang dẫn đường')
+      this.etaText.setProperty(hmUI.prop.TEXT, live.eta || 'Đang đi')
+      this.arrivalText.setProperty(hmUI.prop.TEXT, live.arrival ? `Đến ${live.arrival}` : 'Google Maps')
 
+      this.remDistText.setProperty(hmUI.prop.COLOR, 0x38bdf8)
+      this.remDistText.setProperty(hmUI.prop.TEXT, live.remDist || '-- km')
       const speedKmh = live && typeof live.speedKmh === 'number' ? live.speedKmh : 0
-      const bottomParts = []
-      if (live.remDist) bottomParts.push(`Còn ${live.remDist}`)
-      if (speedKmh >= 2) bottomParts.push(`${speedKmh} km/h`)
-      this.tripText.setProperty(hmUI.prop.TEXT, bottomParts.join(' · ') || 'Google Maps Live')
+      this.speedText.setProperty(hmUI.prop.TEXT, speedKmh >= 2 ? `${speedKmh} km/h` : 'Đang dẫn')
     }
   })
 )
