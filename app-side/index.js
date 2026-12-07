@@ -42,7 +42,7 @@ AppSideService(
       if (this.state.pollTimer || !this.isBridgeEnabled()) return
       this.state.pollTimer = setInterval(() => {
         this.pollBridge()
-      }, 600)
+      }, 1000)
       this.pollBridge()
     },
 

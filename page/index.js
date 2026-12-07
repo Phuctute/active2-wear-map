@@ -31,13 +31,8 @@ Page(
       turnMaxMeters: 500,
       nearBuzzed: false,
       lastArrowKey: '',
-      lastShieldColor: -1,
       lastCueSig: '',
-      lastArcEnd: -999,
-      lastArcColor: -1,
-      lastTopMeta: '',
-      lastDistSize: 60,
-      lastStreetSize: 32,
+      uiCache: {},
       clockTimer: null,
       hapticTimer: null
     },
@@ -71,185 +66,108 @@ Page(
         color: 0x000000
       })
 
-      // Top Header (y: 24..48): tap to toggle wrist vibration
-      this.statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 158,
-        y: 32,
-        w: 8,
-        h: 8,
-        radius: 4,
-        color: 0x5f6368
-      })
-
-      this.topMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 170,
-        y: 24,
-        w: 126,
-        h: 24,
-        color: 0x9aa0a6,
-        text_size: 20,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: this.getTopMetaStr()
-      })
-
-      // Zone 1 — Google Maps / Wear OS Stadium Turn Banner (x:56..410, y:58..206, radius:74)
-      this.heroShield = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 56,
-        y: 58,
-        w: 354,
-        h: 148,
-        radius: 74,
-        color: 0x1e2024
-      })
-
+      // Top-Center Giant Direction Icon (136x136, zero overdraw, Navigation Wear style)
       this.heroIcon = hmUI.createWidget(hmUI.widget.IMG, {
-        x: 84,
-        y: 84,
-        w: 96,
-        h: 96,
+        x: 165,
+        y: 26,
+        w: 136,
+        h: 136,
         src: 'nav_idle.png'
       })
       this.state.lastArrowKey = 'nav_idle.png'
-      this.state.lastShieldColor = 0x1e2024
 
-      this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 184,
-        y: 72,
-        w: 182,
-        h: 72,
-        color: 0xffffff,
-        text_size: 58,
+      // Left Shoulder: Current Clock (tap to toggle wrist vibration)
+      this.clockText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 46,
+        y: 120,
+        w: 110,
+        h: 36,
+        color: 0xe2e8f0,
+        text_size: 26,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text: 'WearMap'
+        text: this.getClockStr()
       })
 
-      this.actionSubText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 184,
-        y: 146,
-        w: 194,
-        h: 40,
-        color: 0xe8f5e9,
-        text_size: 28,
+      // Right Shoulder: Arrival Time (or battery % when idle)
+      this.rightMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 310,
+        y: 120,
+        w: 110,
+        h: 36,
+        color: 0xe2e8f0,
+        text_size: 26,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text: 'Chờ lộ trình'
+        text: this.getBatStr() || '--%'
       })
 
-      // Zone 2 — Pure AMOLED Equator Street Name (y: 218..312)
+      // Widest Equator Band: Bold Yellow Street / Instruction Name
       this.streetText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 34,
-        y: 218,
-        w: 398,
-        h: 94,
-        color: 0xffffff,
-        text_size: 36,
+        x: 30,
+        y: 168,
+        w: 406,
+        h: 84,
+        color: 0xfacc15,
+        text_size: 38,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text_style: hmUI.text_style.WRAP,
-        text: 'Mở Google Maps trên ĐT và bấm Bắt đầu'
+        text: 'WearMap'
       })
 
-      // Zone 3 — Wear OS Floating Bottom ETA Capsule (x:76..390, y:324..402, radius:39)
-      this.footerCard = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 76,
-        y: 324,
-        w: 314,
-        h: 78,
-        radius: 39,
-        color: 0x1e2024
-      })
-
-      this.etaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 92,
-        y: 330,
-        w: 136,
-        h: 38,
-        color: 0x34a853,
-        text_size: 32,
+      // Lower-Center Hero: Giant Green/Amber/Red Turn Distance
+      this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 56,
+        y: 256,
+        w: 354,
+        h: 74,
+        color: 0x4ade80,
+        text_size: 62,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text: '-- min'
+        text: 'Sẵn sàng'
       })
 
-      hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 230,
-        y: 346,
-        w: 6,
-        h: 6,
-        radius: 3,
-        color: 0x5f6368
+      // Bottom Bowl: Coral Remaining ETA & Remaining Distance
+      this.etaText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 92,
+        y: 336,
+        w: 282,
+        h: 40,
+        color: 0xf87171,
+        text_size: 34,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: 'Chờ Google Maps'
       })
 
       this.remDistText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 238,
-        y: 330,
-        w: 136,
-        h: 38,
-        color: 0x8ab4f8,
-        text_size: 32,
+        x: 112,
+        y: 378,
+        w: 242,
+        h: 32,
+        color: 0xfca5a5,
+        text_size: 24,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text: '-- km'
+        text: 'Chạm đồng bộ'
       })
-
-      this.subMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 102,
-        y: 370,
-        w: 262,
-        h: 24,
-        color: 0x9aa0a6,
-        text_size: 20,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: 'Bridge · Chạm đồng bộ'
-      })
-
-      // Outer 360 sleek Wear OS progress ring (inner edge r = 225px)
-      this.arcTrack = hmUI.createWidget(hmUI.widget.ARC, {
-        x: 2,
-        y: 2,
-        w: 462,
-        h: 462,
-        radius: 231,
-        start_angle: -90,
-        end_angle: 270,
-        line_width: 6,
-        color: 0x1c1e22
-      })
-
-      this.arcFill = hmUI.createWidget(hmUI.widget.ARC, {
-        x: 2,
-        y: 2,
-        w: 462,
-        h: 462,
-        radius: 231,
-        start_angle: -90,
-        end_angle: -45,
-        line_width: 6,
-        color: 0x10b981
-      })
-      this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
 
       const onTopTap = () => this.toggleVib()
-      this.statusDot.addEventListener(hmUI.event.CLICK_UP, onTopTap)
-      this.topMetaText.addEventListener(hmUI.event.CLICK_UP, onTopTap)
+      this.clockText.addEventListener(hmUI.event.CLICK_UP, onTopTap)
 
       const onSyncTap = () => this.syncFromPhone(true)
       this.bgRect.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.heroShield.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.heroIcon.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.distText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.actionSubText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.rightMetaText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.streetText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.footerCard.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.distText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.etaText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.remDistText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.subMetaText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
 
       this.state.clockTimer = setInterval(() => {
-        this.updateTopMeta()
+        this.setPropCached('clockText', this.clockText, hmUI.prop.TEXT, this.getClockStr())
       }, 15000)
 
       this.renderHud()
@@ -257,31 +175,33 @@ Page(
       this.request({ method: 'START_LIVE_SYNC', params: {} }).catch(() => {})
     },
 
-    getTopMetaStr() {
-      let clockStr = '--:--'
+    getClockStr() {
       try {
         const h = this.timeSensor.getHours()
         const m = this.timeSensor.getMinutes()
-        clockStr = `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}`
-      } catch (e) {}
+        return `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}`
+      } catch (e) {
+        return '--:--'
+      }
+    },
 
-      let batStr = ''
+    getBatStr() {
       try {
         if (this.batterySensor) {
           const pct = this.batterySensor.getCurrent()
           if (typeof pct === 'number' && !isNaN(pct)) {
-            batStr = ` · ${Math.round(pct)}%`
+            return `${Math.round(pct)}%`
           }
         }
       } catch (e) {}
-      return `${clockStr}${batStr}`
+      return ''
     },
 
-    updateTopMeta() {
-      const next = this.getTopMetaStr()
-      if (this.topMetaText && next !== this.state.lastTopMeta) {
-        this.state.lastTopMeta = next
-        this.topMetaText.setProperty(hmUI.prop.TEXT, next)
+    setPropCached(id, widget, prop, val) {
+      const key = `${id}|${prop}`
+      if (this.state.uiCache[key] !== val) {
+        this.state.uiCache[key] = val
+        widget.setProperty(prop, val)
       }
     },
 
@@ -458,113 +378,62 @@ Page(
       this.renderHud()
     },
 
-    setDistSize(size) {
-      if (this.state.lastDistSize !== size) {
-        this.state.lastDistSize = size
-        this.distText.setProperty(hmUI.prop.TEXT_SIZE, size)
-      }
-    },
-
-    setStreetSize(size) {
-      if (this.state.lastStreetSize !== size) {
-        this.state.lastStreetSize = size
-        this.streetText.setProperty(hmUI.prop.TEXT_SIZE, size)
-      }
-    },
-
     renderHud() {
-      this.updateTopMeta()
+      this.setPropCached('clockText', this.clockText, hmUI.prop.TEXT, this.getClockStr())
       const live = this.state.live
       const active = Boolean(live && live.active)
       const maneuver = (live && live.maneuver) || 'straight'
       const meters = active ? parseDistMeters(live.distNext) : null
       const theme = getUrgencyTheme(active, maneuver, meters)
 
-      const iconSrc = getManeuverIconSrc(active, maneuver)
+      const iconSrc = getManeuverIconSrc(active, maneuver, theme.tier)
       if (iconSrc !== this.state.lastArrowKey) {
         this.state.lastArrowKey = iconSrc
         this.heroIcon.setProperty(hmUI.prop.SRC, iconSrc)
       }
-      if (theme.banner !== this.state.lastShieldColor) {
-        this.state.lastShieldColor = theme.banner
-        this.heroShield.setProperty(hmUI.prop.COLOR, theme.banner)
-      }
 
       if (!active) {
-        if (this.state.lastArcEnd !== -1) {
-          this.state.lastArcEnd = -1
-          this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
-        }
-        this.statusDot.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x34a853 : 0x5f6368)
-        this.setDistSize(40)
-        this.distText.setProperty(hmUI.prop.COLOR, 0xffffff)
-        this.distText.setProperty(hmUI.prop.TEXT, 'WearMap')
-        this.actionSubText.setProperty(hmUI.prop.TEXT, this.state.bridgeConnected ? 'Sẵn sàng' : 'Chờ Bridge')
-        this.setStreetSize(28)
-        this.streetText.setProperty(hmUI.prop.TEXT, 'Mở Google Maps trên ĐT và bấm Bắt đầu')
-        this.etaText.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x34a853 : 0x9aa0a6)
-        this.etaText.setProperty(hmUI.prop.TEXT, this.state.bridgeConnected ? 'Đã nối' : 'Offline')
-        this.remDistText.setProperty(hmUI.prop.COLOR, 0x8ab4f8)
-        this.remDistText.setProperty(hmUI.prop.TEXT, '-- km')
-        this.subMetaText.setProperty(hmUI.prop.TEXT, 'Bridge · Chạm đồng bộ')
+        this.setPropCached('right', this.rightMetaText, hmUI.prop.TEXT, this.getBatStr() || '--%')
+        this.setPropCached('streetSize', this.streetText, hmUI.prop.TEXT_SIZE, 38)
+        this.setPropCached('streetCol', this.streetText, hmUI.prop.COLOR, 0xfacc15)
+        this.setPropCached('street', this.streetText, hmUI.prop.TEXT, 'WearMap')
+        this.setPropCached('distSize', this.distText, hmUI.prop.TEXT_SIZE, 44)
+        this.setPropCached('distCol', this.distText, hmUI.prop.COLOR, this.state.bridgeConnected ? 0x4ade80 : 0x94a3b8)
+        this.setPropCached('dist', this.distText, hmUI.prop.TEXT, this.state.bridgeConnected ? 'Sẵn sàng' : 'Chờ Bridge')
+        this.setPropCached('etaCol', this.etaText, hmUI.prop.COLOR, this.state.bridgeConnected ? 0x4ade80 : 0xf87171)
+        this.setPropCached('eta', this.etaText, hmUI.prop.TEXT, this.state.bridgeConnected ? 'Đã nối' : 'Offline')
+        this.setPropCached('rem', this.remDistText, hmUI.prop.TEXT, 'Chạm đồng bộ')
         return
-      }
-
-      const isArrive = String(maneuver).toLowerCase().includes('arrive')
-      const progress = isArrive
-        ? 1
-        : meters !== null
-        ? Math.max(0.06, Math.min(1, 1 - meters / Math.max(200, this.state.turnMaxMeters)))
-        : 0.15
-      const arcEnd = -90 + Math.round(progress * 360)
-      if (this.state.lastArcEnd === -1) {
-        this.arcFill.setProperty(hmUI.prop.VISIBLE, true)
-      }
-      if (arcEnd !== this.state.lastArcEnd) {
-        this.state.lastArcEnd = arcEnd
-        this.arcFill.setProperty(hmUI.prop.END_ANGLE, arcEnd)
-      }
-      if (theme.ring !== this.state.lastArcColor) {
-        this.state.lastArcColor = theme.ring
-        this.arcFill.setProperty(hmUI.prop.COLOR, theme.ring)
       }
 
       const actionLabel = maneuverFallbackLabel(maneuver)
       const hasDist = Boolean(live.distNext)
-      const primaryVal = hasDist ? live.distNext : actionLabel
-      const actionSubVal = hasDist ? actionLabel : 'Tiếp tục'
-
+      const primaryDist = hasDist ? live.distNext : actionLabel
       const rawStreet = (live.street || '').trim()
       const streetVal =
-        !rawStreet ||
-        rawStreet.toLowerCase() === primaryVal.toLowerCase() ||
-        rawStreet.toLowerCase() === actionSubVal.toLowerCase()
-          ? 'Theo tuyến đường Google Maps'
+        !rawStreet || rawStreet.toLowerCase() === primaryDist.toLowerCase()
+          ? actionLabel
           : rawStreet
 
-      this.statusDot.setProperty(hmUI.prop.COLOR, theme.ring)
-      const distFontSize = !hasDist
-        ? 44
-        : primaryVal.length <= 4
-        ? 68
-        : primaryVal.length <= 6
-        ? 58
-        : 46
-      this.setDistSize(distFontSize)
-      this.distText.setProperty(hmUI.prop.COLOR, theme.distColor)
-      this.distText.setProperty(hmUI.prop.TEXT, primaryVal)
-      this.actionSubText.setProperty(hmUI.prop.TEXT, actionSubVal)
-      this.setStreetSize(streetVal.length > 22 ? 30 : 36)
-      this.streetText.setProperty(hmUI.prop.TEXT, streetVal)
+      this.setPropCached('right', this.rightMetaText, hmUI.prop.TEXT, live.arrival || this.getBatStr() || '--:--')
 
-      this.etaText.setProperty(hmUI.prop.COLOR, 0x34a853)
-      this.etaText.setProperty(hmUI.prop.TEXT, live.eta || 'Đang đi')
-      this.remDistText.setProperty(hmUI.prop.COLOR, 0x8ab4f8)
-      this.remDistText.setProperty(hmUI.prop.TEXT, live.remDist || '-- km')
-      const arrPart = live.arrival ? `Đến ${live.arrival}` : 'Google Maps'
+      const streetSz = streetVal.length > 26 ? 28 : streetVal.length > 15 ? 32 : 38
+      this.setPropCached('streetSize', this.streetText, hmUI.prop.TEXT_SIZE, streetSz)
+      this.setPropCached('streetCol', this.streetText, hmUI.prop.COLOR, 0xfacc15)
+      this.setPropCached('street', this.streetText, hmUI.prop.TEXT, streetVal)
+
+      const distSz = !hasDist ? 44 : primaryDist.length <= 5 ? 64 : primaryDist.length <= 7 ? 56 : 44
+      this.setPropCached('distSize', this.distText, hmUI.prop.TEXT_SIZE, distSz)
+      this.setPropCached('distCol', this.distText, hmUI.prop.COLOR, theme.distColor)
+      this.setPropCached('dist', this.distText, hmUI.prop.TEXT, primaryDist)
+
+      this.setPropCached('etaCol', this.etaText, hmUI.prop.COLOR, 0xf87171)
+      this.setPropCached('eta', this.etaText, hmUI.prop.TEXT, live.eta || actionLabel)
+
       const speedKmh = live && typeof live.speedKmh === 'number' ? live.speedKmh : 0
-      const spdPart = speedKmh >= 2 ? `${speedKmh} km/h` : 'Đang dẫn'
-      this.subMetaText.setProperty(hmUI.prop.TEXT, `${arrPart} · ${spdPart}`)
+      const remBase = live.remDist || '-- km'
+      const remLine = speedKmh >= 2 ? `${remBase} · ${speedKmh} km/h` : remBase
+      this.setPropCached('rem', this.remDistText, hmUI.prop.TEXT, remLine)
     }
   })
 )
