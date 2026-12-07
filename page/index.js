@@ -444,7 +444,7 @@ Page(
       if (!fileObj) return
       const handleReady = () => {
         const params = fileObj.params || {}
-        const key = params.key || `${params.style}_${params.z}_${params.x}_${params.y}`
+        const key = params.key || `g2_${params.style}_${params.z}_${params.x}_${params.y}`
         if (!key || !fileObj.filePath) return
 
         if (this.state.tileCache.size >= MAX_WATCH_TILES && !this.state.tileCache.has(key)) {
@@ -470,7 +470,7 @@ Page(
             handleReady()
           } else if (ready === 'error' || ready === 'canceled') {
             const p = fileObj.params || {}
-            const key = p.key || `${p.style}_${p.z}_${p.x}_${p.y}`
+            const key = p.key || `g2_${p.style}_${p.z}_${p.x}_${p.y}`
             this.state.requestedTiles.delete(key)
           }
         })
@@ -637,7 +637,7 @@ Page(
           continue
         }
         const t = visible[i]
-        const key = `${style}_${zoom}_${t.tx}_${t.ty}`
+        const key = `g2_${style}_${zoom}_${t.tx}_${t.ty}`
         const cached = this.state.tileCache.get(key)
 
         w.setProperty(hmUI.prop.X, t.sx)
@@ -662,7 +662,7 @@ Page(
         const ay = cpx.y - Math.cos(rad) * 220
         const atx = Math.max(0, Math.min(maxTile, Math.floor(ax / TILE_SIZE)))
         const aty = Math.max(0, Math.min(maxTile, Math.floor(ay / TILE_SIZE)))
-        const akey = `${style}_${zoom}_${atx}_${aty}`
+        const akey = `g2_${style}_${zoom}_${atx}_${aty}`
         if (!this.state.tileCache.has(akey) && !this.state.requestedTiles.has(akey)) {
           this.state.requestedTiles.add(akey)
           toRequest.push({ z: zoom, x: atx, y: aty, style })
@@ -676,7 +676,7 @@ Page(
         }).catch(() => {
           for (let i = 0; i < toRequest.length; i++) {
             const t = toRequest[i]
-            this.state.requestedTiles.delete(`${t.style}_${t.z}_${t.x}_${t.y}`)
+            this.state.requestedTiles.delete(`g2_${t.style}_${t.z}_${t.x}_${t.y}`)
           }
         })
       }

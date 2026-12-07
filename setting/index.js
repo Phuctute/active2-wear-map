@@ -5,9 +5,9 @@ const MODE_OPTIONS = [
 ]
 
 const STYLE_OPTIONS = [
-  { name: 'Tối AMOLED (giống Wear OS)', value: 'dark' },
-  { name: 'Sáng (kiểu Google Maps)', value: 'voyager' },
-  { name: 'OpenStreetMap chuẩn', value: 'osm' }
+  { name: 'Google Maps Tối AMOLED + Giao thông', value: 'dark' },
+  { name: 'Google Maps Sáng + Giao thông', value: 'voyager' },
+  { name: 'Google Maps Vệ tinh', value: 'osm' }
 ]
 
 AppSettingsPage({

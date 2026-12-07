@@ -9,10 +9,17 @@ const MAX_TILE_CACHE = 64
 const MAX_TILE_QUEUE = 18
 const TILE_WORKERS = 2
 
+const GMAPS_DARK_STYLE = encodeURIComponent(
+  's.t:0|s.e:g|p.c:#ff121a26,s.t:0|s.e:l.t.f|p.c:#ffe2e8f0,s.t:0|s.e:l.t.s|p.c:#ff0b101a,s.t:3|s.e:g|p.c:#ff2b3a4f,s.t:33|s.e:g|p.c:#ff3b4f6b,s.t:6|s.e:g|p.c:#ff091426,s.t:40|s.e:g|p.c:#ff102822'
+)
+
 const TILE_SERVERS = {
-  dark: (z, x, y) => `https://basemaps.cartocdn.com/dark_all/${z}/${x}/${y}.png`,
-  voyager: (z, x, y) => `https://basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`,
-  osm: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
+  dark: (z, x, y) =>
+    `https://mt${(x + y) & 3}.google.com/vt/lyrs=m,traffic&hl=vi&x=${x}&y=${y}&z=${z}&apistyle=${GMAPS_DARK_STYLE}`,
+  voyager: (z, x, y) =>
+    `https://mt${(x + y) & 3}.google.com/vt/lyrs=m,traffic&hl=vi&x=${x}&y=${y}&z=${z}`,
+  osm: (z, x, y) =>
+    `https://mt${(x + y) & 3}.google.com/vt/lyrs=y&hl=vi&x=${x}&y=${y}&z=${z}`
 }
 
 const OSRM_PROFILES = {
@@ -508,7 +515,7 @@ AppSideService(
 
     enqueueTile(tile) {
       const style = tile.style || 'dark'
-      const key = `${style}_${tile.z}_${tile.x}_${tile.y}`
+      const key = `g2_${style}_${tile.z}_${tile.x}_${tile.y}`
       this.state.currentZoom = tile.z
 
       if (this.state.tileCache.has(key)) {
@@ -620,7 +627,9 @@ AppSideService(
         const task = this.download(url, {
           filePath: `data://download/tile_${key}.png`,
           timeout: 12000,
-          headers: { 'User-Agent': 'Active2WearMap/2.0' }
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36'
+          }
         })
         task.onSuccess = (ev) => resolve(ev.filePath)
         task.onFail = (ev) => reject(new Error(ev?.message || 'Download failed'))
