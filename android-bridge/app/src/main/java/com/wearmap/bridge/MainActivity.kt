@@ -135,18 +135,23 @@ class MainActivity : Activity() {
         })
         root.addView(makeSpacer(14))
 
-        root.addView(makeButton("2. Cấp quyền Vị trí (GPS) & Thông báo", "#1E293B") {
+        root.addView(makeButton("2. Bật Trợ năng (Tự vẽ vạch xanh GG Maps)", "#7C3AED") {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        })
+        root.addView(makeSpacer(14))
+
+        root.addView(makeButton("3. Cấp quyền Vị trí (GPS) & Thông báo", "#1E293B") {
             requestAppPermissions()
         })
         root.addView(makeSpacer(14))
 
-        root.addView(makeButton("3. Khởi động / Làm mới Bridge", "#1E293B") {
+        root.addView(makeButton("4. Khởi động / Làm mới Bridge", "#1E293B") {
             startBridgeService(BridgeForegroundService.ACTION_REFRESH_LOCATION)
             Toast.makeText(this, "WearMap Bridge đang chạy", Toast.LENGTH_SHORT).show()
         })
         root.addView(makeSpacer(14))
 
-        root.addView(makeButton("4. Mở Google Maps ngay", "#0F766E") {
+        root.addView(makeButton("5. Mở Google Maps ngay", "#0F766E") {
             val mapsIntent = packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")
             if (mapsIntent != null) {
                 startActivity(mapsIntent)
@@ -188,6 +193,13 @@ class MainActivity : Activity() {
     private fun isNotificationListenerEnabled(): Boolean {
         val cn = ComponentName(this, MapsNotificationListener::class.java)
         val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: ""
+        return !TextUtils.isEmpty(flat) && flat.contains(cn.flattenToString())
+    }
+
+    private fun isAccessibilityEnabled(): Boolean {
+        if (MapsAccessibilityService.isConnected) return true
+        val cn = ComponentName(this, MapsAccessibilityService::class.java)
+        val flat = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
         return !TextUtils.isEmpty(flat) && flat.contains(cn.flattenToString())
     }
 
@@ -239,6 +251,7 @@ class MainActivity : Activity() {
 
     private fun updateStatusText() {
         val listenerOk = isNotificationListenerEnabled()
+        val accessOk = isAccessibilityEnabled()
         val locOk = hasLocationPermission()
         val svcOk = BridgeForegroundService.isRunning
         val navLine = if (NavStateStore.active) {
@@ -260,8 +273,10 @@ class MainActivity : Activity() {
         statusView.text = buildString {
             append("• Bridge Server (127.0.0.1:18421): ").append(if (svcOk) "ĐANG CHẠY" else "CHƯA BẬT").append("\n")
             append("• Quyền đọc thông báo Maps: ").append(if (listenerOk) "ĐÃ BẬT" else "CHƯA BẬT").append("\n")
+            append("• Quyền Trợ năng (Tự vẽ xanh): ").append(if (accessOk) "ĐÃ BẬT" else "CHƯA BẬT").append("\n")
             append("• Quyền Vị trí (GPS): ").append(if (locOk) "ĐÃ CẤP" else "CHƯA CẤP").append("\n")
             append("• GPS hiện tại: ").append(gpsLine).append("\n")
+            append("• Đích tự nhận diện: ").append(NavStateStore.pendingAutoDest.ifEmpty { "-" }).append("\n")
             append("• Tuyến xanh: ").append(routeLine).append("\n")
             append("• Trạng thái Maps: ").append(navLine).append("\n")
             append("• Debug notif: ").append(NavStateStore.debugNotif.ifEmpty { "-" })

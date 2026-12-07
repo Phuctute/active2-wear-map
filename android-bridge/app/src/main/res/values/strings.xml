@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_description">Tự động đọc tên điểm đến trên Google Maps để vẽ tuyến đường màu xanh lên Amazfit Active 2.</string>
+</resources>

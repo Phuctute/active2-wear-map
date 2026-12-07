@@ -8,7 +8,7 @@ const MAX_POLYLINE_POINTS = 140
 const MAX_STEPS = 40
 
 const GMAPS_DARK_STYLE = encodeURIComponent(
-  's.t:0|s.e:g|p.c:#ff0b101a,s.t:0|s.e:l.t.f|p.c:#fff1f5f9,s.t:0|s.e:l.t.s|p.c:#ff070b12,s.t:2|p.v:off,s.t:4|p.v:off,s.t:3|s.e:g|p.c:#ff334966,s.t:3|s.e:g.s|p.c:#ff162233,s.t:33|s.e:g|p.c:#ff4d6b91,s.t:49|s.e:g|p.c:#ff4d6b91,s.t:6|s.e:g|p.c:#ff0a1c33,s.t:40|s.e:g|p.c:#ff0f2922'
+  's.t:0|s.e:g|p.c:#ff1d2c44,s.t:81|s.e:g|p.c:#ff253650,s.t:0|s.e:l.t.f|p.c:#fff1f5f9,s.t:0|s.e:l.t.s|p.c:#ff111827,s.t:3|s.e:g|p.c:#ff33445c,s.t:3|s.e:g.s|p.c:#ff1a2638,s.t:33|s.e:g|p.c:#ff425775,s.t:49|s.e:g|p.c:#ff526b8c,s.t:6|s.e:g|p.c:#ff0e1e36,s.t:40|s.e:g|p.c:#ff154d42'
 )
 
 const TILE_SERVERS = {
@@ -180,6 +180,9 @@ AppSideService(
         }
 
         if (this.shouldPushBridgeUpdate(data)) {
+          if (!data.active && this.state.lastPushedBridge && this.state.lastPushedBridge.active) {
+            this.state.lastAutoDest = ''
+          }
           this.state.lastPushedBridge = {
             active: !!data.active,
             lat: data.lat || 0,
@@ -247,7 +250,6 @@ AppSideService(
 
     async handleBridgeRoute(destText, bridgeData) {
       try {
-        const destLoc = await this.resolveInputLocation(destText)
         const hasBridgeGps =
           bridgeData &&
           typeof bridgeData.lat === 'number' &&
@@ -256,6 +258,7 @@ AppSideService(
         const originLoc = hasBridgeGps
           ? { lat: bridgeData.lat, lon: bridgeData.lon, name: 'GPS' }
           : this.state.watchGps || DEFAULT_CENTER
+        const destLoc = await this.resolveInputLocation(destText, originLoc)
 
         const mode = this.settings.getItem('nav_mode') || 'driving'
         const style = this.settings.getItem('map_style') || 'dark'
@@ -299,7 +302,7 @@ AppSideService(
       }
     },
 
-    async resolveInputLocation(inputText) {
+    async resolveInputLocation(inputText, nearLoc = null) {
       const direct = parseCoords(inputText)
       if (direct) {
         return { lat: direct.lat, lon: direct.lon, name: `${direct.lat.toFixed(4)}, ${direct.lon.toFixed(4)}` }
@@ -321,23 +324,50 @@ AppSideService(
         } catch (e) {}
       }
 
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(inputText)}`
+      const bias =
+        nearLoc && typeof nearLoc.lat === 'number' && typeof nearLoc.lon === 'number' && (nearLoc.lat !== 0 || nearLoc.lon !== 0)
+          ? nearLoc
+          : this.state.watchGps
+      const viewboxParam = bias
+        ? `&viewbox=${bias.lon - 0.5},${bias.lat + 0.5},${bias.lon + 0.5},${bias.lat - 0.5}`
+        : ''
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1${viewboxParam}&q=${encodeURIComponent(inputText)}`
       const res = await this.fetch({
         url,
         method: 'GET',
-        headers: { 'User-Agent': 'Active2WearMap/2.2' },
+        headers: { 'User-Agent': 'Active2WearMap/3.2' },
         timeout: 12000
       })
       const items = parseJsonBody(res.body)
-      if (!Array.isArray(items) || items.length === 0) {
-        throw new Error(`Không tìm thấy địa điểm "${inputText}"`)
+      if (Array.isArray(items) && items.length > 0) {
+        const top = items[0]
+        return {
+          lat: parseFloat(top.lat),
+          lon: parseFloat(top.lon),
+          name: (top.display_name || inputText).split(',')[0].trim()
+        }
       }
-      const top = items[0]
-      return {
-        lat: parseFloat(top.lat),
-        lon: parseFloat(top.lon),
-        name: (top.display_name || inputText).split(',')[0].trim()
+
+      const photonBias = bias ? `&lat=${bias.lat}&lon=${bias.lon}` : ''
+      const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(inputText)}&limit=1${photonBias}`
+      const pRes = await this.fetch({
+        url: photonUrl,
+        method: 'GET',
+        headers: { 'User-Agent': 'Active2WearMap/3.2' },
+        timeout: 12000
+      })
+      const pData = parseJsonBody(pRes.body)
+      const feat = pData && Array.isArray(pData.features) ? pData.features[0] : null
+      if (feat && feat.geometry && Array.isArray(feat.geometry.coordinates)) {
+        const [lon, lat] = feat.geometry.coordinates
+        return {
+          lat: parseFloat(lat),
+          lon: parseFloat(lon),
+          name: (feat.properties && feat.properties.name) || inputText
+        }
       }
+
+      throw new Error(`Không tìm thấy địa điểm "${inputText}"`)
     },
 
     async fetchOsrmRoute(origin, dest, mode) {

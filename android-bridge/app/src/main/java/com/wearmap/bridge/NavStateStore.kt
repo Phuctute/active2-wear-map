@@ -22,6 +22,9 @@ object NavStateStore {
     @Volatile var destLon: Double = 0.0
     @Volatile var routeVersion: Long = 0L
     @Volatile var debugNotif: String = ""
+    @Volatile var pendingAutoDest: String = ""
+    @Volatile var pendingAutoTs: Long = 0L
+    @Volatile var lastAutoTriggeredDest: String = ""
     @Volatile var ts: Long = 0L
 
     @Synchronized
@@ -46,6 +49,7 @@ object NavStateStore {
         arrivalStr: String,
         dest: String
     ) {
+        val wasActive = active
         active = isActive
         distNext = dist
         street = streetName
@@ -55,6 +59,9 @@ object NavStateStore {
         arrival = arrivalStr
         if (dest.isNotBlank()) {
             destQuery = dest
+        }
+        if (!wasActive && isActive) {
+            promotePendingDestination()
         }
         ts = System.currentTimeMillis()
     }
@@ -68,7 +75,39 @@ object NavStateStore {
         eta = ""
         remDist = ""
         arrival = ""
+        lastAutoTriggeredDest = ""
         ts = System.currentTimeMillis()
+    }
+
+    @Synchronized
+    fun updatePendingAutoDest(dest: String) {
+        val cleaned = dest.trim()
+        if (cleaned.isNotEmpty()) {
+            pendingAutoDest = cleaned
+            pendingAutoTs = System.currentTimeMillis()
+        }
+    }
+
+    @Synchronized
+    fun promotePendingDestination() {
+        val now = System.currentTimeMillis()
+        if (
+            pendingAutoDest.isNotBlank() &&
+            now - pendingAutoTs < 180_000L &&
+            pendingAutoDest != lastAutoTriggeredDest
+        ) {
+            lastAutoTriggeredDest = pendingAutoDest
+            setSharedDestination(pendingAutoDest)
+        }
+    }
+
+    @Synchronized
+    fun updateEtaIfEmpty(newEta: String) {
+        val cleaned = newEta.trim()
+        if (active && eta.isBlank() && cleaned.isNotEmpty()) {
+            eta = cleaned
+            ts = System.currentTimeMillis()
+        }
     }
 
     @Synchronized
