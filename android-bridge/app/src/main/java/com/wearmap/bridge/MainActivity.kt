@@ -17,7 +17,6 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.Button
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -32,20 +31,14 @@ class MainActivity : Activity() {
     private val refreshTask = object : Runnable {
         override fun run() {
             updateStatusText()
-            handler.postDelayed(this, 1500)
+            handler.postDelayed(this, 1000)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildUi()
-        handleIncomingIntent(intent)
         startBridgeService(null)
-    }
-
-    override fun onNewIntent(intent: Intent?) {
-        super.onNewIntent(intent)
-        if (intent != null) handleIncomingIntent(intent)
     }
 
     override fun onResume() {
@@ -60,7 +53,7 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#0B101A"))
+            setBackgroundColor(Color.parseColor("#000000"))
         }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -68,13 +61,13 @@ class MainActivity : Activity() {
         }
 
         val title = TextView(this).apply {
-            text = "WearMap Bridge"
+            text = "WearMap Nav"
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
         }
         val subtitle = TextView(this).apply {
-            text = "Đồng bộ Google Maps → Amazfit Active 2 (99% Wear OS)"
-            setTextColor(Color.parseColor("#93C5FD"))
+            text = "Chỉ đường Turn-by-Turn Google Maps → Active 2 (60 FPS)"
+            setTextColor(Color.parseColor("#4ADE80"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setPadding(0, 8, 0, 28)
         }
@@ -92,66 +85,24 @@ class MainActivity : Activity() {
         root.addView(title)
         root.addView(subtitle)
         root.addView(statusView)
-        root.addView(makeSpacer(20))
-
-        val destInput = EditText(this).apply {
-            hint = "Nhập điểm đến (vd: Hồ Gươm, Sân bay Nội Bài...)"
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.parseColor("#64748B"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            setPadding(28, 24, 28, 24)
-            isSingleLine = true
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#111827"))
-                cornerRadius = 20f
-                setStroke(2, Color.parseColor("#334155"))
-            }
-        }
-        root.addView(destInput)
-        root.addView(makeSpacer(12))
-        root.addView(makeButton("Chỉ đường (Đường xanh + Mở GG Maps)", "#2563EB") {
-            val dest = destInput.text?.toString()?.trim().orEmpty()
-            if (dest.isEmpty()) {
-                Toast.makeText(this, "Vui lòng nhập điểm đến trước", Toast.LENGTH_SHORT).show()
-                return@makeButton
-            }
-            NavStateStore.setSharedDestination(dest)
-            Toast.makeText(this, "Đang gửi lộ trình xanh sang Active 2...", Toast.LENGTH_SHORT).show()
-            val navUri = Uri.parse("google.navigation:q=" + Uri.encode(dest))
-            val navIntent = Intent(Intent.ACTION_VIEW, navUri).apply {
-                setPackage("com.google.android.apps.maps")
-            }
-            try {
-                startActivity(navIntent)
-            } catch (_: Exception) {
-                val mapsIntent = packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")
-                if (mapsIntent != null) startActivity(mapsIntent)
-            }
-        })
-        root.addView(makeSpacer(18))
+        root.addView(makeSpacer(24))
 
         root.addView(makeButton("1. Bật quyền đọc thông báo Google Maps", "#1A73E8") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         })
         root.addView(makeSpacer(14))
 
-        root.addView(makeButton("2. Bật Trợ năng (Tự vẽ vạch xanh GG Maps)", "#7C3AED") {
+        root.addView(makeButton("2. Bật Trợ năng (Lấy ETA & km chính xác)", "#7C3AED") {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         })
         root.addView(makeSpacer(14))
 
-        root.addView(makeButton("3. Cấp quyền Vị trí (GPS) & Thông báo", "#1E293B") {
+        root.addView(makeButton("3. Cấp quyền Thông báo & Chạy nền", "#1E293B") {
             requestAppPermissions()
         })
         root.addView(makeSpacer(14))
 
-        root.addView(makeButton("4. Khởi động / Làm mới Bridge", "#1E293B") {
-            startBridgeService(BridgeForegroundService.ACTION_REFRESH_LOCATION)
-            Toast.makeText(this, "WearMap Bridge đang chạy", Toast.LENGTH_SHORT).show()
-        })
-        root.addView(makeSpacer(14))
-
-        root.addView(makeButton("5. Mở Google Maps ngay", "#0F766E") {
+        root.addView(makeButton("4. Mở Google Maps ngay", "#0F766E") {
             val mapsIntent = packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")
                 ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/")).apply {
                     setPackage("com.google.android.apps.maps")
@@ -164,7 +115,7 @@ class MainActivity : Activity() {
         })
 
         val tip = TextView(this).apply {
-            text = "\nMẹo vẽ đường xanh chính xác:\n• Bấm Bắt đầu (Start) trên Google Maps để đồng bộ hướng rẽ & ETA.\n• Hoặc bấm Chia sẻ (Share) địa điểm từ Google Maps → chọn WearMap Bridge để vẽ lộ trình xanh ngay lên đồng hồ."
+            text = "\nCách dùng giống hệt Navigation Wear:\n• Mở Google Maps trên điện thoại → chọn điểm đến → bấm Bắt đầu.\n• Mở app WearMap trên Active 2: mũi tên rẽ, số mét, tên đường, ETA và rung cổ tay sẽ tự đồng bộ tức thì (0 độ trễ)."
             setTextColor(Color.parseColor("#94A3B8"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(0, 24, 0, 0)
@@ -206,11 +157,6 @@ class MainActivity : Activity() {
         return !TextUtils.isEmpty(flat) && flat.contains(cn.flattenToString())
     }
 
-    private fun hasLocationPermission(): Boolean {
-        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
-    }
-
     private fun requestAppPermissions() {
         val perms = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
@@ -238,50 +184,25 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun handleIncomingIntent(intent: Intent) {
-        val action = intent.action ?: return
-        var shared: String? = null
-        if (action == Intent.ACTION_SEND) {
-            shared = intent.getStringExtra(Intent.EXTRA_TEXT)
-        } else if (action == Intent.ACTION_VIEW && intent.data != null) {
-            shared = intent.data.toString()
-        }
-        if (!shared.isNullOrBlank()) {
-            NavStateStore.setSharedDestination(shared)
-            Toast.makeText(this, "Đã gửi điểm đến sang WearMap Active 2!", Toast.LENGTH_LONG).show()
-        }
-    }
-
     private fun updateStatusText() {
         val listenerOk = isNotificationListenerEnabled()
         val accessOk = isAccessibilityEnabled()
-        val locOk = hasLocationPermission()
         val svcOk = BridgeForegroundService.isRunning
         val navLine = if (NavStateStore.active) {
-            "Đang dẫn đường: ${NavStateStore.distNext} • ${NavStateStore.street} (ETA: ${NavStateStore.eta.ifEmpty { "?" }})"
+            "${NavStateStore.distNext.ifEmpty { "..." }} • ${NavStateStore.street}"
         } else {
             "Chờ Google Maps dẫn đường..."
         }
-        val routeLine = if (NavStateStore.routePoints.size >= 2) {
-            "Đã đồng bộ (${NavStateStore.routePoints.size} điểm)"
-        } else {
-            "Chưa có lộ trình xanh"
-        }
-        val gpsLine = if (NavStateStore.lat != 0.0 || NavStateStore.lon != 0.0) {
-            String.format("%.5f, %.5f (%.0f°)", NavStateStore.lat, NavStateStore.lon, NavStateStore.bearing)
-        } else {
-            "Chưa có tín hiệu GPS"
-        }
+        val tripParts = listOf(NavStateStore.eta, NavStateStore.remDist, NavStateStore.arrival)
+            .filter { it.isNotBlank() }
+        val tripLine = if (tripParts.isNotEmpty()) tripParts.joinToString(" • ") else "-"
 
         statusView.text = buildString {
             append("• Bridge Server (127.0.0.1:18421): ").append(if (svcOk) "ĐANG CHẠY" else "CHƯA BẬT").append("\n")
             append("• Quyền đọc thông báo Maps: ").append(if (listenerOk) "ĐÃ BẬT" else "CHƯA BẬT").append("\n")
-            append("• Quyền Trợ năng (Tự vẽ xanh): ").append(if (accessOk) "ĐÃ BẬT" else "CHƯA BẬT").append("\n")
-            append("• Quyền Vị trí (GPS): ").append(if (locOk) "ĐÃ CẤP" else "CHƯA CẤP").append("\n")
-            append("• GPS hiện tại: ").append(gpsLine).append("\n")
-            append("• Đích tự nhận diện: ").append(NavStateStore.pendingAutoDest.ifEmpty { "-" }).append("\n")
-            append("• Tuyến xanh: ").append(routeLine).append("\n")
-            append("• Trạng thái Maps: ").append(navLine).append("\n")
+            append("• Quyền Trợ năng (ETA / km): ").append(if (accessOk) "ĐÃ BẬT" else "CHƯA BẬT").append("\n")
+            append("• Chỉ đường: ").append(navLine).append("\n")
+            append("• Hành trình: ").append(tripLine).append("\n")
             append("• Debug notif: ").append(NavStateStore.debugNotif.ifEmpty { "-" })
         }
     }
