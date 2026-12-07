@@ -263,7 +263,8 @@ class MainActivity : Activity() {
             append("• Quyền Vị trí (GPS): ").append(if (locOk) "ĐÃ CẤP" else "CHƯA CẤP").append("\n")
             append("• GPS hiện tại: ").append(gpsLine).append("\n")
             append("• Tuyến xanh: ").append(routeLine).append("\n")
-            append("• Trạng thái Maps: ").append(navLine)
+            append("• Trạng thái Maps: ").append(navLine).append("\n")
+            append("• Debug notif: ").append(NavStateStore.debugNotif.ifEmpty { "-" })
         }
     }
 }

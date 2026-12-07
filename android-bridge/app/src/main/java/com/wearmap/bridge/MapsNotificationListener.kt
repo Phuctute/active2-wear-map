@@ -1,6 +1,7 @@
 package com.wearmap.bridge
 
 import android.app.Notification
+import android.content.Context
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.view.View
@@ -15,10 +16,17 @@ class MapsNotificationListener : NotificationListenerService() {
         private const val MAPS_PKG = "com.google.android.apps.maps"
         private val DIST_REGEX = Regex("""(\d+(?:[.,]\d+)?\s*(?:km|m|mi|ft))""", RegexOption.IGNORE_CASE)
         private val ETA_REGEX = Regex(
-            """(\d+\s*(?:giờ|gio|g|hr|h)\s*\d+\s*(?:phút|phut|ph|min|m)\b|\d+\s*(?:giờ|gio|hr)\b|\d+\s*(?:phút|phut|ph|min)\b)""",
+            """(\d+\s*(?:giờ|gio|hrs?|g|h)\s*\d+\s*(?:phút|phut|mins?|ph|p|m)(?![\p{L}])|\d+\s*(?:giờ|gio|hrs?)(?![\p{L}])|\d+\s*(?:phút|phut|mins?|ph)(?![\p{L}]))""",
             RegexOption.IGNORE_CASE
         )
         private val TIME_REGEX = Regex("""\b(\d{1,2}:\d{2})\b""")
+        private val STREET_PREFIX_REGEX = Regex(
+            """^(?:rẽ\s+(?:trái|phải)\s+(?:về\s+hướng|vào)|đi\s+thẳng\s+vào|tiếp\s+tục\s+đi\s+theo|turn\s+(?:left|right)\s+onto|continue\s+onto)\s+""",
+            RegexOption.IGNORE_CASE
+        )
+
+        private fun cleanSpace(raw: String?): String =
+            raw?.replace('\u00a0', ' ')?.replace('\u202f', ' ')?.trim().orEmpty()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -26,17 +34,33 @@ class MapsNotificationListener : NotificationListenerService() {
         val notification = sbn.notification ?: return
         val extras = notification.extras ?: return
 
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
-        val bigTitle = extras.getCharSequence("android.title.big")?.toString()?.trim().orEmpty()
-        val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
-        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
-        val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
-        val infoText = extras.getCharSequence(Notification.EXTRA_INFO_TEXT)?.toString()?.trim().orEmpty()
-        val summaryText = extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString()?.trim().orEmpty()
+        val title = cleanSpace(extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+        val bigTitle = cleanSpace(extras.getCharSequence("android.title.big")?.toString())
+        val text = cleanSpace(extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        val subText = cleanSpace(extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString())
+        val bigText = cleanSpace(extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString())
+        val infoText = cleanSpace(extras.getCharSequence(Notification.EXTRA_INFO_TEXT)?.toString())
+        val summaryText = cleanSpace(extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT)?.toString())
+
+        val textLines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.map { cleanSpace(it?.toString()) }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+
+        val extraStrings = mutableListOf<String>()
+        for (key in extras.keySet()) {
+            if (key.startsWith("android.template") || key.startsWith("android.support")) continue
+            @Suppress("DEPRECATION")
+            val v = extras.get(key)
+            if (v is CharSequence || v is String) {
+                val s = cleanSpace(v.toString())
+                if (s.length in 1..120) extraStrings.add(s)
+            }
+        }
 
         val rvTexts = extractRemoteViewTexts(notification)
-        val allFields = (listOf(title, bigTitle, text, subText, bigText, infoText, summaryText) + rvTexts)
-            .map { it.trim() }
+        val allFields = (listOf(title, bigTitle, text, subText, bigText, infoText, summaryText) + textLines + extraStrings + rvTexts)
+            .map { cleanSpace(it) }
             .filter { it.isNotEmpty() }
             .distinct()
         if (allFields.isEmpty()) return
@@ -59,7 +83,7 @@ class MapsNotificationListener : NotificationListenerService() {
         val effectiveText = text.ifBlank { rvTexts.getOrNull(1).orEmpty() }
         val street = extractStreet(effectiveTitle, effectiveText, bigText)
 
-        val etaCandidates = listOf(subText, infoText, summaryText, bigText) + rvTexts + listOf(title, text)
+        val etaCandidates = listOf(subText, infoText, summaryText, bigText) + textLines + extraStrings + rvTexts + listOf(title, text)
         val etaInfo = parseSubText(etaCandidates.filter { it.isNotBlank() }.joinToString(" | "))
 
         NavStateStore.debugNotif = allFields.take(4).joinToString(" / ").take(120)
@@ -85,7 +109,7 @@ class MapsNotificationListener : NotificationListenerService() {
     private fun extractRemoteViewTexts(notification: Notification): List<String> {
         val out = mutableListOf<String>()
         @Suppress("DEPRECATION")
-        val views = listOfNotNull(notification.bigContentView, notification.contentView)
+        val views = listOfNotNull(notification.headsUpContentView, notification.bigContentView, notification.contentView)
         for (rv in views) {
             extractFromRemoteViews(rv, out)
         }
@@ -94,15 +118,25 @@ class MapsNotificationListener : NotificationListenerService() {
 
     private fun extractFromRemoteViews(rv: RemoteViews, out: MutableList<String>) {
         try {
-            val applied = rv.apply(applicationContext, FrameLayout(applicationContext))
+            val pkgCtx = try {
+                createPackageContext(MAPS_PKG, Context.CONTEXT_IGNORE_SECURITY)
+            } catch (_: Exception) {
+                applicationContext
+            }
+            val applied = rv.apply(pkgCtx, FrameLayout(pkgCtx))
             collectTextViews(applied, out)
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+            try {
+                val applied = rv.apply(applicationContext, FrameLayout(applicationContext))
+                collectTextViews(applied, out)
+            } catch (_: Exception) {}
+        }
     }
 
     private fun collectTextViews(view: View, out: MutableList<String>) {
         if (view is TextView) {
-            val t = view.text?.toString()?.trim()
-            if (!t.isNullOrEmpty() && !out.contains(t)) {
+            val t = cleanSpace(view.text?.toString())
+            if (t.isNotEmpty() && !out.contains(t)) {
                 out.add(t)
             }
         }
@@ -160,17 +194,18 @@ class MapsNotificationListener : NotificationListenerService() {
         return candidate
             .replace(DIST_REGEX, "")
             .replace(Regex("""^[·\-–•\s]+"""), "")
+            .replace(STREET_PREFIX_REGEX, "")
             .trim()
             .take(40)
     }
 
     private fun normalizeEta(raw: String): String {
-        var s = raw
-            .replace(Regex("""\b(\d+)\s*(?:giờ|gio|hr|g)\b""", RegexOption.IGNORE_CASE), "$1h")
-            .replace(Regex("""\b(\d+)\s*(?:phút|phut|min|ph)\b""", RegexOption.IGNORE_CASE), "$1 min")
+        var s = cleanSpace(raw)
+            .replace(Regex("""\b(\d+)\s*(?:giờ|gio|hrs?|g)(?![\p{L}])""", RegexOption.IGNORE_CASE), "$1h")
+            .replace(Regex("""\b(\d+)\s*(?:phút|phut|mins?|ph)(?![\p{L}])""", RegexOption.IGNORE_CASE), "$1 min")
             .replace(Regex("""\s+"""), " ")
             .trim()
-        s = s.replace(Regex("""(\d+)\s*h\s*(\d+)\s*(?:min|m)\b""", RegexOption.IGNORE_CASE)) { m ->
+        s = s.replace(Regex("""(\d+)\s*h\s*(\d+)\s*(?:mins?|m)(?![\p{L}])""", RegexOption.IGNORE_CASE)) { m ->
             val mins = m.groupValues[2].padStart(2, '0')
             "${m.groupValues[1]}h ${mins}m"
         }

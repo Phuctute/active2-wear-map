@@ -54,7 +54,7 @@ class BridgeForegroundService : Service(), LocationListener {
         private const val FRAME_H = 416
         private const val MAX_DISK_TILES = 160
         private val GMAPS_DARK_STYLE = Uri.encode(
-            "s.t:0|s.e:g|p.c:#ff0b101a,s.t:0|s.e:l.t.f|p.c:#fff1f5f9,s.t:0|s.e:l.t.s|p.c:#ff070b12,s.t:2|p.v:off,s.t:4|p.v:off,s.t:3|s.e:g|p.c:#ff334966,s.t:3|s.e:g.s|p.c:#ff162233,s.t:33|s.e:g|p.c:#ff4d6b91,s.t:49|s.e:g|p.c:#ff4d6b91,s.t:6|s.e:g|p.c:#ff0a1c33,s.t:40|s.e:g|p.c:#ff0f2922"
+            "s.t:0|s.e:g|p.c:#ff1d2c44,s.t:81|s.e:g|p.c:#ff253650,s.t:0|s.e:l.t.f|p.c:#fff1f5f9,s.t:0|s.e:l.t.s|p.c:#ff111827,s.t:3|s.e:g|p.c:#ff33445c,s.t:3|s.e:g.s|p.c:#ff1a2638,s.t:33|s.e:g|p.c:#ff425775,s.t:49|s.e:g|p.c:#ff526b8c,s.t:6|s.e:g|p.c:#ff0e1e36,s.t:40|s.e:g|p.c:#ff154d42"
         )
         @Volatile var isRunning: Boolean = false
     }
@@ -364,7 +364,7 @@ class BridgeForegroundService : Service(), LocationListener {
         val bgColor = when (mapStyle) {
             "voyager" -> Color.parseColor("#e8ecf2")
             "osm" -> Color.parseColor("#101820")
-            else -> Color.parseColor("#0b101a")
+            else -> Color.parseColor("#1d2c44")
         }
         canvas.drawColor(bgColor)
 
@@ -399,21 +399,21 @@ class BridgeForegroundService : Service(), LocationListener {
 
             val casingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                color = Color.parseColor("#0b3d91")
-                strokeWidth = 14f
+                color = Color.parseColor("#0d47a1")
+                strokeWidth = 15f
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
             }
             val corePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
                 color = Color.parseColor("#2979ff")
-                strokeWidth = 9f
+                strokeWidth = 10f
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
             }
             val innerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                color = Color.parseColor("#60a5fa")
+                color = Color.parseColor("#64b5f6")
                 strokeWidth = 3.5f
                 strokeCap = Paint.Cap.ROUND
                 strokeJoin = Paint.Join.ROUND
@@ -458,7 +458,7 @@ class BridgeForegroundService : Service(), LocationListener {
     }
 
     private fun getOrFetchRetinaTile(z: Int, x: Int, y: Int, style: String): Bitmap? {
-        val cacheKey = "${style}_s2_${z}_${x}_${y}"
+        val cacheKey = "v5_${style}_s2_${z}_${x}_${y}"
         memTileCache.get(cacheKey)?.let { return it }
 
         val raw = getOrFetchRawTile(z, x, y, style, scale = 2) ?: return null
@@ -488,7 +488,7 @@ class BridgeForegroundService : Service(), LocationListener {
     }
 
     private fun getOrFetchRawTile(z: Int, x: Int, y: Int, style: String, scale: Int): ByteArray? {
-        val tilesDir = File(cacheDir, "tiles_v4_s2")
+        val tilesDir = File(cacheDir, "tiles_v5_s2")
         if (!tilesDir.exists()) tilesDir.mkdirs()
         val cacheFile = File(tilesDir, "${style}_s${scale}_${z}_${x}_${y}.png")
         if (cacheFile.exists() && cacheFile.length() > 100) {
