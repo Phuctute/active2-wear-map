@@ -88,17 +88,23 @@ export function drawFilledArrowhead(canvas, tipX, tipY, dirX, dirY, size, color,
   }
 }
 
-// Open full-canvas vector arrow renderer (180x180 reference space, zero enclosing circle cage)
-export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0x000000) {
+// Open full-canvas vector arrow renderer (180x180 reference space; optional circular shield background)
+export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0x000000, shieldColor = null) {
   const s = size / 180
   const px = (v) => Math.round(v * s)
   const lw = Math.max(9, Math.round(21 * s))
   const ghostLw = Math.max(5, Math.round(13 * s))
   const elbowR = Math.max(5, Math.round(10 * s))
   const headW = Math.max(5, Math.round(9 * s))
-  const ghost = 0x475569
+  const hasShield = shieldColor !== null && shieldColor !== undefined
+  const ghost = hasShield ? 0x0f172a : 0x475569
+  const holeBg = hasShield ? shieldColor : bgColor
 
   canvas.clear({ x: 0, y: 0, w: size, h: size })
+  if (hasShield) {
+    const r = Math.floor(size / 2) - 2
+    canvas.drawCircle({ center_x: Math.floor(size / 2), center_y: Math.floor(size / 2), radius: r, color: shieldColor })
+  }
 
   if (!active) {
     const idleC = theme.arrow || 0x3b82f6
@@ -143,7 +149,7 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
 
   if (m.startsWith('roundabout')) {
     canvas.drawCircle({ center_x: px(90), center_y: px(86), radius: px(38), color: ghost })
-    canvas.drawCircle({ center_x: px(90), center_y: px(86), radius: px(25), color: bgColor })
+    canvas.drawCircle({ center_x: px(90), center_y: px(86), radius: px(25), color: holeBg })
     canvas.setPaint({ color: c, line_width: lw })
     canvas.drawLine({ x1: px(90), y1: px(124), x2: px(90), y2: px(158), color: c })
 
