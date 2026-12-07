@@ -23,13 +23,14 @@ class MapsNotificationListener : NotificationListenerService() {
         val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim().orEmpty()
 
+        val turnSource = listOf(title, text).filter { it.isNotEmpty() }.joinToString(" ")
         val combined = listOf(title, text, subText, bigText).filter { it.isNotEmpty() }.joinToString(" | ")
         if (combined.isBlank()) return
 
-        // Filter out non-navigation Google Maps notifications when not ongoing
         if (!sbn.isOngoing && !looksLikeNavigation(combined)) return
 
-        val maneuver = detectManeuver(combined)
+        // Detect turn ONLY from title + text (never subText which may say "Đến lúc 10:55")
+        val maneuver = detectManeuver(turnSource.ifBlank { bigText })
         val distNext = extractDistance(title) ?: extractDistance(text) ?: ""
         val street = extractStreet(title, text, bigText)
         val etaInfo = parseSubText(subText.ifEmpty { bigText })
@@ -58,14 +59,15 @@ class MapsNotificationListener : NotificationListenerService() {
             low.contains("phút") || low.contains("min") ||
             low.contains("rẽ") || low.contains("turn") ||
             low.contains("thẳng") || low.contains("straight") ||
-            low.contains("đến") || low.contains("arrive")
+            low.contains("đã đến") || low.contains("arrive")
         )
     }
 
     private fun detectManeuver(raw: String): String {
         val s = raw.lowercase()
         return when {
-            s.contains("đích") || s.contains("đến nơi") || s.contains("arrive") || s.contains("destination") -> "arrive"
+            s.contains("đã đến") || s.contains("đến nơi") || s.contains("đến đích") ||
+                s.contains("arrive") || s.contains("arrived") || s.contains("destination") -> "arrive"
             s.contains("quay đầu") || s.contains("u-turn") || s.contains("uturn") -> "uturn"
             s.contains("vòng xuyến") || s.contains("bùng binh") || s.contains("roundabout") || s.contains("rotary") -> "roundabout"
             s.contains("chếch phải") || s.contains("slight right") || s.contains("keep right") -> "slight right"
@@ -96,31 +98,47 @@ class MapsNotificationListener : NotificationListenerService() {
             .take(40)
     }
 
+    private fun normalizeEta(raw: String): String {
+        var s = raw
+            .replace("giờ", "h", ignoreCase = true)
+            .replace("gio", "h", ignoreCase = true)
+            .replace("phút", "min", ignoreCase = true)
+            .replace("phut", "min", ignoreCase = true)
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        s = s.replace(Regex("""(\d+)\s*h\s*(\d+)\s*min""", RegexOption.IGNORE_CASE)) { m ->
+            val mins = m.groupValues[2].padStart(2, '0')
+            "${m.groupValues[1]}h ${mins}m"
+        }
+        return s
+    }
+
     private fun parseSubText(sub: String): Triple<String, String, String> {
         if (sub.isBlank()) return Triple("", "", "")
-        val parts = sub.split("·", "•", "|").map { it.trim() }.filter { it.isNotEmpty() }
+        val parts = sub.split("·", "•", "|", "(", ")").map { it.trim() }.filter { it.isNotEmpty() }
         var eta = ""
         var rem = ""
         var arr = ""
         for (p in parts) {
             if (arr.isEmpty()) {
                 val tm = TIME_REGEX.find(p)
-                if (tm != null) {
+                if (tm != null && !p.contains("phút", true) && !p.contains("min", true)) {
                     arr = tm.groupValues[1]
                     continue
                 }
             }
             if (eta.isEmpty() && (p.contains("phút", true) || p.contains("min", true) || p.contains("giờ", true) || p.contains("hr", true))) {
-                eta = p.replace("phút", "min", ignoreCase = true)
-                    .replace("giờ", "h", ignoreCase = true)
+                val em = ETA_REGEX.find(p)
+                eta = normalizeEta(em?.groupValues?.get(1) ?: p)
                 continue
             }
             if (rem.isEmpty() && DIST_REGEX.containsMatchIn(p)) {
-                rem = p
+                rem = extractDistance(p) ?: p
             }
         }
         if (eta.isEmpty()) {
-            eta = ETA_REGEX.find(sub)?.groupValues?.get(1)?.replace("phút", "min", true) ?: ""
+            val em = ETA_REGEX.find(sub)
+            if (em != null) eta = normalizeEta(em.groupValues[1])
         }
         return Triple(eta, rem, arr)
     }

@@ -1,21 +1,22 @@
 import { BaseSideService } from '@zeppos/zml/base-side'
 import { formatDist, formatEta, haversineMeters } from '../utils/geo'
 
-const BRIDGE_URL = 'http://127.0.0.1:18421/state'
+const BRIDGE_BASE = 'http://127.0.0.1:18421'
+const BRIDGE_URL = `${BRIDGE_BASE}/state`
 const DEFAULT_CENTER = { lat: 21.0285, lon: 105.8542, name: 'Ha Noi' }
 const MAX_POLYLINE_POINTS = 140
 const MAX_STEPS = 40
 const MAX_TILE_CACHE = 64
 const MAX_TILE_QUEUE = 18
-const TILE_WORKERS = 2
+const TILE_WORKERS = 3
 
 const GMAPS_DARK_STYLE = encodeURIComponent(
-  's.t:0|s.e:g|p.c:#ff121a26,s.t:0|s.e:l.t.f|p.c:#ffe2e8f0,s.t:0|s.e:l.t.s|p.c:#ff0b101a,s.t:3|s.e:g|p.c:#ff2b3a4f,s.t:33|s.e:g|p.c:#ff3b4f6b,s.t:6|s.e:g|p.c:#ff091426,s.t:40|s.e:g|p.c:#ff102822'
+  's.t:0|s.e:g|p.c:#ff0d131d,s.t:0|s.e:l.t.f|p.c:#ffe2e8f0,s.t:0|s.e:l.t.s|p.c:#ff0a0f18,s.t:2|p.v:off,s.t:4|p.v:off,s.t:3|s.e:g|p.c:#ff263547,s.t:3|s.e:g.s|p.c:#ff16202e,s.t:33|s.e:g|p.c:#ff3b526e,s.t:6|s.e:g|p.c:#ff071324,s.t:40|s.e:g|p.c:#ff0f241f'
 )
 
 const TILE_SERVERS = {
   dark: (z, x, y) =>
-    `https://mt${(x + y) & 3}.google.com/vt/lyrs=m,traffic&hl=vi&x=${x}&y=${y}&z=${z}&apistyle=${GMAPS_DARK_STYLE}`,
+    `https://mt${(x + y) & 3}.google.com/vt/lyrs=m&hl=vi&x=${x}&y=${y}&z=${z}&apistyle=${GMAPS_DARK_STYLE}`,
   voyager: (z, x, y) =>
     `https://mt${(x + y) & 3}.google.com/vt/lyrs=m,traffic&hl=vi&x=${x}&y=${y}&z=${z}`,
   osm: (z, x, y) =>
@@ -88,8 +89,6 @@ AppSideService(
       latestNav: null,
       tileQueue: [],
       activeWorkers: 0,
-      sendQueue: [],
-      sendingFile: false,
       tileCache: new Map(),
       currentZoom: null,
       pollTimer: null,
@@ -161,7 +160,7 @@ AppSideService(
 
         if (this.state.bridgeConnected !== true) {
           this.state.bridgeConnected = true
-          this.settings.setItem('bridge_status', 'Đã kết nối WearMap Bridge (Google Maps Live)')
+          this.settings.setItem('bridge_status', 'Đã kết nối WearMap Bridge (Google Maps Live + Fast Tiles)')
         }
 
         if (typeof data.lat === 'number' && typeof data.lon === 'number' && (data.lat !== 0 || data.lon !== 0)) {
@@ -311,7 +310,7 @@ AppSideService(
       const res = await this.fetch({
         url,
         method: 'GET',
-        headers: { 'User-Agent': 'Active2WearMap/2.0' },
+        headers: { 'User-Agent': 'Active2WearMap/2.2' },
         timeout: 12000
       })
       const items = parseJsonBody(res.body)
@@ -515,19 +514,23 @@ AppSideService(
 
     enqueueTile(tile) {
       const style = tile.style || 'dark'
-      const key = `g2_${style}_${tile.z}_${tile.x}_${tile.y}`
+      const key = `g3_${style}_${tile.z}_${tile.x}_${tile.y}`
       this.state.currentZoom = tile.z
 
       if (this.state.tileCache.has(key)) {
         const cachedPath = this.state.tileCache.get(key)
-        this.enqueueFileSend(cachedPath, {
-          key,
-          z: String(tile.z),
-          x: String(tile.x),
-          y: String(tile.y),
-          style: String(style)
-        })
-        return
+        try {
+          this.sendFile(cachedPath, {
+            key,
+            z: String(tile.z),
+            x: String(tile.x),
+            y: String(tile.y),
+            style: String(style)
+          })
+          return
+        } catch (e) {
+          this.state.tileCache.delete(key)
+        }
       }
 
       if (this.state.tileQueue.some((t) => t.key === key)) return
@@ -555,9 +558,7 @@ AppSideService(
             continue
           }
           try {
-            const urlFn = TILE_SERVERS[job.style] || TILE_SERVERS.dark
-            const url = urlFn(job.z, job.x, job.y)
-            const pngPath = await this.downloadTile(url, job.key)
+            const pngPath = await this.downloadTileSmart(job)
             const converted = await this.convert({ filePath: pngPath })
             const outPath = converted.targetFilePath
 
@@ -568,7 +569,7 @@ AppSideService(
             this.state.tileCache.set(job.key, outPath)
 
             if (this.state.currentZoom === null || job.z === this.state.currentZoom) {
-              this.enqueueFileSend(outPath, {
+              this.sendFile(outPath, {
                 key: job.key,
                 z: String(job.z),
                 x: String(job.x),
@@ -585,48 +586,22 @@ AppSideService(
       }
     },
 
-    enqueueFileSend(filePath, opts) {
-      if (this.state.sendQueue.some((item) => item.opts.key === opts.key)) return
-      this.state.sendQueue.push({ filePath, opts })
-      this.drainSendQueue()
-    },
-
-    drainSendQueue() {
-      if (this.state.sendingFile || this.state.sendQueue.length === 0) return
-      this.state.sendingFile = true
-
-      const { filePath, opts } = this.state.sendQueue.shift()
-      try {
-        const fileObj = this.sendFile(filePath, opts)
-        if (fileObj && typeof fileObj.on === 'function') {
-          let settled = false
-          const done = () => {
-            if (settled) return
-            settled = true
-            this.state.sendingFile = false
-            this.drainSendQueue()
-          }
-          fileObj.on('change', (ev) => {
-            const st = (ev && ev.data && ev.data.readyState) || fileObj.readyState
-            if (st === 'transferred' || st === 'error' || st === 'canceled') {
-              done()
-            }
-          })
-          setTimeout(done, 5000)
-          return
-        }
-      } catch (e) {
-        this.state.tileCache.delete(opts.key)
+    async downloadTileSmart(job) {
+      if (this.state.bridgeConnected === true) {
+        try {
+          const proxyUrl = `${BRIDGE_BASE}/tile?z=${job.z}&x=${job.x}&y=${job.y}&s=${job.style}`
+          return await this.downloadFileUrl(proxyUrl, job.key, 6000)
+        } catch (e) {}
       }
-      this.state.sendingFile = false
-      this.drainSendQueue()
+      const urlFn = TILE_SERVERS[job.style] || TILE_SERVERS.dark
+      return this.downloadFileUrl(urlFn(job.z, job.x, job.y), job.key, 12000)
     },
 
-    downloadTile(url, key) {
+    downloadFileUrl(url, key, timeout) {
       return new Promise((resolve, reject) => {
         const task = this.download(url, {
           filePath: `data://download/tile_${key}.png`,
-          timeout: 12000,
+          timeout,
           headers: {
             'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36'
           }

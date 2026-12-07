@@ -25,9 +25,9 @@ const DEFAULT_LAT = 21.0285
 const DEFAULT_LON = 105.8542
 
 const BG_COLORS = {
-  dark: 0x0b101a,
+  dark: 0x0d131d,
   voyager: 0xe8ecf2,
-  osm: 0xe5e3df
+  osm: 0x101820
 }
 
 function tileIntersectsCircle(sx, sy) {
@@ -39,68 +39,68 @@ function tileIntersectsCircle(sx, sy) {
 }
 
 function drawArrowIcon(canvas, type, modifier) {
-  canvas.clear({ x: 0, y: 0, w: 36, h: 36 })
+  canvas.clear({ x: 0, y: 0, w: 44, h: 44 })
   const c = 0xffffff
-  canvas.setPaint({ color: c, line_width: 3 })
+  canvas.setPaint({ color: c, line_width: 4 })
 
   const m = `${type || ''} ${modifier || ''}`.toLowerCase()
   if (m.includes('arrive')) {
-    canvas.drawCircle({ center_x: 18, center_y: 14, radius: 7, color: 0xea4335 })
-    canvas.drawCircle({ center_x: 18, center_y: 14, radius: 3, color: c })
-    canvas.drawLine({ x1: 18, y1: 21, x2: 18, y2: 31, color: c })
+    canvas.drawCircle({ center_x: 22, center_y: 17, radius: 8, color: 0xea4335 })
+    canvas.drawCircle({ center_x: 22, center_y: 17, radius: 3, color: c })
+    canvas.drawLine({ x1: 22, y1: 25, x2: 22, y2: 37, color: c })
     return
   }
 
   if (m.includes('uturn')) {
-    canvas.drawLine({ x1: 24, y1: 29, x2: 24, y2: 13, color: c })
-    canvas.drawLine({ x1: 24, y1: 13, x2: 12, y2: 13, color: c })
-    canvas.drawLine({ x1: 12, y1: 13, x2: 12, y2: 26, color: c })
-    canvas.drawLine({ x1: 12, y1: 26, x2: 7, y2: 20, color: c })
-    canvas.drawLine({ x1: 12, y1: 26, x2: 17, y2: 20, color: c })
+    canvas.drawLine({ x1: 29, y1: 35, x2: 29, y2: 15, color: c })
+    canvas.drawLine({ x1: 29, y1: 15, x2: 15, y2: 15, color: c })
+    canvas.drawLine({ x1: 15, y1: 15, x2: 15, y2: 32, color: c })
+    canvas.drawLine({ x1: 15, y1: 32, x2: 9, y2: 25, color: c })
+    canvas.drawLine({ x1: 15, y1: 32, x2: 21, y2: 25, color: c })
     return
   }
 
   if (m.includes('slight right')) {
-    canvas.drawLine({ x1: 13, y1: 29, x2: 13, y2: 20, color: c })
-    canvas.drawLine({ x1: 13, y1: 20, x2: 26, y2: 9, color: c })
-    canvas.drawLine({ x1: 26, y1: 9, x2: 18, y2: 9, color: c })
-    canvas.drawLine({ x1: 26, y1: 9, x2: 26, y2: 17, color: c })
+    canvas.drawLine({ x1: 15, y1: 35, x2: 15, y2: 24, color: c })
+    canvas.drawLine({ x1: 15, y1: 24, x2: 32, y2: 10, color: c })
+    canvas.drawLine({ x1: 32, y1: 10, x2: 22, y2: 10, color: c })
+    canvas.drawLine({ x1: 32, y1: 10, x2: 32, y2: 20, color: c })
     return
   }
 
   if (m.includes('slight left')) {
-    canvas.drawLine({ x1: 23, y1: 29, x2: 23, y2: 20, color: c })
-    canvas.drawLine({ x1: 23, y1: 20, x2: 10, y2: 9, color: c })
-    canvas.drawLine({ x1: 10, y1: 9, x2: 18, y2: 9, color: c })
-    canvas.drawLine({ x1: 10, y1: 9, x2: 10, y2: 17, color: c })
+    canvas.drawLine({ x1: 29, y1: 35, x2: 29, y2: 24, color: c })
+    canvas.drawLine({ x1: 29, y1: 24, x2: 12, y2: 10, color: c })
+    canvas.drawLine({ x1: 12, y1: 10, x2: 22, y2: 10, color: c })
+    canvas.drawLine({ x1: 12, y1: 10, x2: 12, y2: 20, color: c })
     return
   }
 
   if (m.includes('right')) {
-    canvas.drawLine({ x1: 11, y1: 29, x2: 11, y2: 15, color: c })
-    canvas.drawLine({ x1: 11, y1: 15, x2: 28, y2: 15, color: c })
-    canvas.drawLine({ x1: 28, y1: 15, x2: 21, y2: 8, color: c })
-    canvas.drawLine({ x1: 28, y1: 15, x2: 21, y2: 22, color: c })
+    canvas.drawLine({ x1: 13, y1: 35, x2: 13, y2: 18, color: c })
+    canvas.drawLine({ x1: 13, y1: 18, x2: 34, y2: 18, color: c })
+    canvas.drawLine({ x1: 34, y1: 18, x2: 25, y2: 9, color: c })
+    canvas.drawLine({ x1: 34, y1: 18, x2: 25, y2: 27, color: c })
     return
   }
 
   if (m.includes('left')) {
-    canvas.drawLine({ x1: 25, y1: 29, x2: 25, y2: 15, color: c })
-    canvas.drawLine({ x1: 25, y1: 15, x2: 8, y2: 15, color: c })
-    canvas.drawLine({ x1: 8, y1: 15, x2: 15, y2: 8, color: c })
-    canvas.drawLine({ x1: 8, y1: 15, x2: 15, y2: 22, color: c })
+    canvas.drawLine({ x1: 31, y1: 35, x2: 31, y2: 18, color: c })
+    canvas.drawLine({ x1: 31, y1: 18, x2: 10, y2: 18, color: c })
+    canvas.drawLine({ x1: 10, y1: 18, x2: 19, y2: 9, color: c })
+    canvas.drawLine({ x1: 10, y1: 18, x2: 19, y2: 27, color: c })
     return
   }
 
   // Straight / default
-  canvas.drawLine({ x1: 18, y1: 29, x2: 18, y2: 7, color: c })
-  canvas.drawLine({ x1: 18, y1: 7, x2: 11, y2: 14, color: c })
-  canvas.drawLine({ x1: 18, y1: 7, x2: 25, y2: 14, color: c })
+  canvas.drawLine({ x1: 22, y1: 36, x2: 22, y2: 8, color: c })
+  canvas.drawLine({ x1: 22, y1: 8, x2: 13, y2: 17, color: c })
+  canvas.drawLine({ x1: 22, y1: 8, x2: 31, y2: 17, color: c })
 }
 
 function drawHeadingMarker(canvas, sx, sy, bearing) {
   canvas.drawCircle({ center_x: sx, center_y: sy, radius: 15, color: 0xffffff })
-  canvas.drawCircle({ center_x: sx, center_y: sy, radius: 12, color: 0x2979ff })
+  canvas.drawCircle({ center_x: sx, center_y: sy, radius: 12, color: 0x2563eb })
 
   const rad = ((bearing || 0) * Math.PI) / 180
   const tipX = Math.round(sx + Math.sin(rad) * 8)
@@ -136,6 +136,9 @@ Page(
       drag: { active: false, lastX: 0, lastY: 0, lastDrawAt: 0 },
       lastGpsPushAt: 0,
       lastRouteRefreshAt: 0,
+      lastOverlaySig: '',
+      lastArrowKey: '',
+      lastNavActiveTheme: null,
       clockTimer: null
     },
 
@@ -169,17 +172,18 @@ Page(
         color: BG_COLORS.dark
       })
 
-      this.tileWidgets = []
+      this.tileSlots = []
       for (let i = 0; i < 9; i++) {
-        const img = hmUI.createWidget(hmUI.widget.IMG, {
+        const w = hmUI.createWidget(hmUI.widget.IMG, {
           x: 0,
           y: 0,
           w: TILE_SIZE,
           h: TILE_SIZE,
+          auto_scale: true,
           src: ''
         })
-        img.setProperty(hmUI.prop.VISIBLE, false)
-        this.tileWidgets.push(img)
+        w.setProperty(hmUI.prop.VISIBLE, false)
+        this.tileSlots.push({ w, src: '', x: -9999, y: -9999, vis: false })
       }
 
       this.mapCanvas = hmUI.createWidget(hmUI.widget.CANVAS, {
@@ -200,7 +204,7 @@ Page(
         if (!this.state.drag.active) return
         const dx = info.x - this.state.drag.lastX
         const dy = info.y - this.state.drag.lastY
-        if (Math.abs(dx) < 4 && Math.abs(dy) < 4) return
+        if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return
 
         this.state.drag.lastX = info.x
         this.state.drag.lastY = info.y
@@ -212,7 +216,7 @@ Page(
         this.state.centerLon = nextGeo.lon
 
         const now = Date.now()
-        if (now - this.state.drag.lastDrawAt >= 35) {
+        if (now - this.state.drag.lastDrawAt >= 45) {
           this.state.drag.lastDrawAt = now
           this.renderTiles(false)
           this.renderOverlay()
@@ -243,130 +247,178 @@ Page(
     },
 
     buildHud() {
-      // Top compact Wear OS header pill: [23 min | 12:55]
+      // Top frosted Apple/Wear OS pill [ETA | 10:45]
       this.topBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
         x: 118,
-        y: 12,
+        y: 14,
         w: 230,
         h: 42,
         radius: 21,
-        color: 0x0f172a
+        color: 0x1a2436
+      })
+      hmUI.createWidget(hmUI.widget.STROKE_RECT, {
+        x: 118,
+        y: 14,
+        w: 230,
+        h: 42,
+        radius: 21,
+        line_width: 2,
+        color: 0x334155
       })
 
       this.topEtaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 132,
-        y: 15,
-        w: 114,
+        x: 134,
+        y: 17,
+        w: 112,
         h: 36,
-        color: 0x60a5fa,
-        text_size: 21,
+        color: 0x38bdf8,
+        text_size: 22,
         align_h: hmUI.align.LEFT,
         align_v: hmUI.align.CENTER_V,
         text: 'Z16'
       })
 
       this.topClockText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 244,
-        y: 15,
-        w: 90,
+        x: 246,
+        y: 17,
+        w: 88,
         h: 36,
         color: 0xffffff,
-        text_size: 21,
+        text_size: 22,
         align_h: hmUI.align.RIGHT,
         align_v: hmUI.align.CENTER_V,
         text: this.getClockStr()
       })
 
-      // Left floating action button: Recenter or Clear route (X)
+      // Left frosted circular button (Recenter or Clear)
       this.leftActionBtn = hmUI.createWidget(hmUI.widget.BUTTON, {
-        x: 16,
-        y: 207,
-        w: 52,
-        h: 52,
-        radius: 26,
-        normal_color: 0x111827,
-        press_color: 0x1e293b,
+        x: 14,
+        y: 205,
+        w: 54,
+        h: 54,
+        radius: 27,
+        normal_color: 0x1a2436,
+        press_color: 0x2b3a52,
         color: 0xffffff,
         text_size: 22,
         text: '◎',
         click_func: () => this.onLeftAction()
       })
+      hmUI.createWidget(hmUI.widget.STROKE_RECT, {
+        x: 14,
+        y: 205,
+        w: 54,
+        h: 54,
+        radius: 27,
+        line_width: 2,
+        color: 0x3b4c66
+      })
 
-      // Right zoom controls (+ / -)
+      // Right unified Apple/Wear OS zoom capsule (+ / -)
+      hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 398,
+        y: 178,
+        w: 50,
+        h: 108,
+        radius: 25,
+        color: 0x1a2436
+      })
       this.zoomInBtn = hmUI.createWidget(hmUI.widget.BUTTON, {
         x: 400,
-        y: 176,
-        w: 48,
-        h: 48,
-        radius: 24,
-        normal_color: 0x111827,
-        press_color: 0x1e293b,
+        y: 180,
+        w: 46,
+        h: 50,
+        radius: 23,
+        normal_color: 0x1a2436,
+        press_color: 0x2b3a52,
         color: 0xffffff,
         text_size: 28,
         text: '+',
         click_func: () => this.changeZoom(1)
       })
-
       this.zoomOutBtn = hmUI.createWidget(hmUI.widget.BUTTON, {
         x: 400,
-        y: 236,
-        w: 48,
-        h: 48,
-        radius: 24,
-        normal_color: 0x111827,
-        press_color: 0x1e293b,
+        y: 234,
+        w: 46,
+        h: 50,
+        radius: 23,
+        normal_color: 0x1a2436,
+        press_color: 0x2b3a52,
         color: 0xffffff,
         text_size: 28,
         text: '-',
         click_func: () => this.changeZoom(-1)
       })
+      hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 408,
+        y: 231,
+        w: 30,
+        h: 2,
+        color: 0x334155
+      })
+      hmUI.createWidget(hmUI.widget.STROKE_RECT, {
+        x: 398,
+        y: 178,
+        w: 50,
+        h: 108,
+        radius: 25,
+        line_width: 2,
+        color: 0x3b4c66
+      })
 
-      // Bottom compact Wear OS maneuver pill
-      this.bottomBtn = hmUI.createWidget(hmUI.widget.BUTTON, {
-        x: 118,
-        y: 392,
-        w: 230,
-        h: 58,
-        radius: 29,
-        normal_color: 0x111827,
-        press_color: 0x1e293b,
-        color: 0xffffff,
-        text: '',
-        click_func: () => this.refreshFromPhone()
+      // Bottom elevated Turn-by-Turn card (safe inside 466px circle chord)
+      this.bottomCardBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 68,
+        y: 348,
+        w: 330,
+        h: 82,
+        radius: 41,
+        color: 0x1a2436
+      })
+      this.bottomCardBorder = hmUI.createWidget(hmUI.widget.STROKE_RECT, {
+        x: 68,
+        y: 348,
+        w: 330,
+        h: 82,
+        radius: 41,
+        line_width: 2,
+        color: 0x334155
       })
 
       this.arrowCanvas = hmUI.createWidget(hmUI.widget.CANVAS, {
-        x: 132,
-        y: 403,
-        w: 36,
-        h: 36
+        x: 84,
+        y: 367,
+        w: 44,
+        h: 44
       })
       drawArrowIcon(this.arrowCanvas, 'straight', '')
+      this.state.lastArrowKey = 'straight|'
 
       this.bottomPrimary = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 174,
-        y: 396,
-        w: 160,
-        h: 28,
+        x: 136,
+        y: 356,
+        w: 244,
+        h: 34,
         color: 0xffffff,
-        text_size: 22,
+        text_size: 26,
         align_h: hmUI.align.LEFT,
         align_v: hmUI.align.CENTER_V,
         text: 'WearMap'
       })
 
       this.bottomSecondary = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 174,
-        y: 423,
-        w: 160,
-        h: 22,
+        x: 136,
+        y: 391,
+        w: 244,
+        h: 28,
         color: 0x93c5fd,
-        text_size: 15,
+        text_size: 18,
         align_h: hmUI.align.LEFT,
         align_v: hmUI.align.CENTER_V,
         text: 'Dang dong bo...'
       })
 
+      this.bottomCardBg.addEventListener(hmUI.event.CLICK_UP, () => this.refreshFromPhone())
       this.bottomPrimary.addEventListener(hmUI.event.CLICK_UP, () => this.refreshFromPhone())
       this.bottomSecondary.addEventListener(hmUI.event.CLICK_UP, () => this.refreshFromPhone())
     },
@@ -414,11 +466,13 @@ Page(
           this.state.centerLat = this.state.gpsValid ? this.state.gpsLat : req.params.nav.originLat
           this.state.centerLon = this.state.gpsValid ? this.state.gpsLon : req.params.nav.originLon
           this.state.followGps = true
+          this.state.lastOverlaySig = ''
           this.renderMap(true)
           this.updateHud()
         }
       } else if (req.method === 'ROUTE_CLEAR') {
         this.state.nav = null
+        this.state.lastOverlaySig = ''
         this.renderMap(true)
         this.updateHud()
       } else if (req.method === 'STYLE_UPDATE' && req.params && req.params.style) {
@@ -444,7 +498,7 @@ Page(
       if (!fileObj) return
       const handleReady = () => {
         const params = fileObj.params || {}
-        const key = params.key || `g2_${params.style}_${params.z}_${params.x}_${params.y}`
+        const key = params.key || `g3_${params.style}_${params.z}_${params.x}_${params.y}`
         if (!key || !fileObj.filePath) return
 
         if (this.state.tileCache.size >= MAX_WATCH_TILES && !this.state.tileCache.has(key)) {
@@ -470,7 +524,7 @@ Page(
             handleReady()
           } else if (ready === 'error' || ready === 'canceled') {
             const p = fileObj.params || {}
-            const key = p.key || `g2_${p.style}_${p.z}_${p.x}_${p.y}`
+            const key = p.key || `g3_${p.style}_${p.z}_${p.x}_${p.y}`
             this.state.requestedTiles.delete(key)
           }
         })
@@ -497,6 +551,7 @@ Page(
               this.state.centerLon = res.nav.originLon
             }
           }
+          this.state.lastOverlaySig = ''
           this.renderMap(true)
           this.updateHud()
         })
@@ -513,6 +568,7 @@ Page(
           .then((res) => {
             if (res && res.nav) {
               this.state.nav = res.nav
+              this.state.lastOverlaySig = ''
               this.renderMap(true)
               this.updateHud()
             }
@@ -567,6 +623,7 @@ Page(
       const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.state.zoom + delta))
       if (next === this.state.zoom) return
       this.state.zoom = next
+      this.state.lastOverlaySig = ''
       this.renderMap(true)
       this.updateHud()
     },
@@ -576,8 +633,10 @@ Page(
         this.recenterToGps()
         return
       }
-      if (this.state.nav) {
+      if (this.state.nav || (this.state.liveNav && this.state.liveNav.active)) {
         this.state.nav = null
+        if (this.state.liveNav) this.state.liveNav.active = false
+        this.state.lastOverlaySig = ''
         this.request({ method: 'CLEAR_ROUTE', params: {} }).catch(() => {})
         this.renderMap(true)
         this.updateHud()
@@ -596,6 +655,7 @@ Page(
         this.state.centerLat = this.state.nav.originLat
         this.state.centerLon = this.state.nav.originLon
       }
+      this.state.lastOverlaySig = ''
       this.renderMap(true)
       this.updateHud()
     },
@@ -630,24 +690,43 @@ Page(
       visible.sort((a, b) => a.dist - b.dist)
       const toRequest = []
 
-      for (let i = 0; i < this.tileWidgets.length; i++) {
-        const w = this.tileWidgets[i]
+      for (let i = 0; i < this.tileSlots.length; i++) {
+        const slot = this.tileSlots[i]
         if (i >= visible.length) {
-          w.setProperty(hmUI.prop.VISIBLE, false)
+          if (slot.vis) {
+            slot.w.setProperty(hmUI.prop.VISIBLE, false)
+            slot.vis = false
+          }
           continue
         }
+
         const t = visible[i]
-        const key = `g2_${style}_${zoom}_${t.tx}_${t.ty}`
+        const key = `g3_${style}_${zoom}_${t.tx}_${t.ty}`
         const cached = this.state.tileCache.get(key)
 
-        w.setProperty(hmUI.prop.X, t.sx)
-        w.setProperty(hmUI.prop.Y, t.sy)
+        if (slot.x !== t.sx) {
+          slot.w.setProperty(hmUI.prop.X, t.sx)
+          slot.x = t.sx
+        }
+        if (slot.y !== t.sy) {
+          slot.w.setProperty(hmUI.prop.Y, t.sy)
+          slot.y = t.sy
+        }
 
         if (cached) {
-          w.setProperty(hmUI.prop.SRC, cached)
-          w.setProperty(hmUI.prop.VISIBLE, true)
+          if (slot.src !== cached) {
+            slot.w.setProperty(hmUI.prop.SRC, cached)
+            slot.src = cached
+          }
+          if (!slot.vis) {
+            slot.w.setProperty(hmUI.prop.VISIBLE, true)
+            slot.vis = true
+          }
         } else {
-          w.setProperty(hmUI.prop.VISIBLE, false)
+          if (slot.vis) {
+            slot.w.setProperty(hmUI.prop.VISIBLE, false)
+            slot.vis = false
+          }
           if (allowRequests && !this.state.requestedTiles.has(key)) {
             this.state.requestedTiles.add(key)
             toRequest.push({ z: zoom, x: t.tx, y: t.ty, style })
@@ -655,14 +734,13 @@ Page(
         }
       }
 
-      // Lookahead prefetch when visible tiles are ready & actively navigating
       if (allowRequests && toRequest.length === 0 && (this.state.nav || this.state.liveNav?.active)) {
         const rad = (this.state.bearing * Math.PI) / 180
         const ax = cpx.x + Math.sin(rad) * 220
         const ay = cpx.y - Math.cos(rad) * 220
         const atx = Math.max(0, Math.min(maxTile, Math.floor(ax / TILE_SIZE)))
         const aty = Math.max(0, Math.min(maxTile, Math.floor(ay / TILE_SIZE)))
-        const akey = `g2_${style}_${zoom}_${atx}_${aty}`
+        const akey = `g3_${style}_${zoom}_${atx}_${aty}`
         if (!this.state.tileCache.has(akey) && !this.state.requestedTiles.has(akey)) {
           this.state.requestedTiles.add(akey)
           toRequest.push({ z: zoom, x: atx, y: aty, style })
@@ -676,7 +754,7 @@ Page(
         }).catch(() => {
           for (let i = 0; i < toRequest.length; i++) {
             const t = toRequest[i]
-            this.state.requestedTiles.delete(`g2_${t.style}_${t.z}_${t.x}_${t.y}`)
+            this.state.requestedTiles.delete(`g3_${t.style}_${t.z}_${t.x}_${t.y}`)
           }
         })
       }
@@ -684,6 +762,10 @@ Page(
 
     renderOverlay() {
       const { centerLat, centerLon, zoom, nav, gpsLat, gpsLon, gpsValid, bearing } = this.state
+      const sig = `${centerLat.toFixed(5)}_${centerLon.toFixed(5)}_${zoom}_${gpsValid ? 1 : 0}_${gpsLat.toFixed(5)}_${gpsLon.toFixed(5)}_${Math.round(bearing / 5)}_${nav ? nav.updatedAt || 1 : 0}`
+      if (sig === this.state.lastOverlaySig) return
+      this.state.lastOverlaySig = sig
+
       const cpx = latLonToPixel(centerLat, centerLon, zoom)
       this.mapCanvas.clear({ x: 0, y: 0, w: SCREEN_SIZE, h: SCREEN_SIZE })
 
@@ -716,7 +798,6 @@ Page(
           this.mapCanvas.drawLine({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, color: 0x2979ff })
         }
 
-        // Google Maps red destination pin
         const destPt = toScreen(nav.destLat, nav.destLon)
         if (destPt.x >= -24 && destPt.x <= 490 && destPt.y >= -24 && destPt.y <= 490) {
           this.mapCanvas.setPaint({ color: 0xea4335, line_width: 4 })
@@ -727,7 +808,6 @@ Page(
         }
       }
 
-      // User blue directional arrow marker
       if (gpsValid) {
         const me = toScreen(gpsLat, gpsLon)
         if (me.x >= -20 && me.x <= 486 && me.y >= -20 && me.y <= 486) {
@@ -736,13 +816,34 @@ Page(
       }
     },
 
+    setBottomCardTheme(isNavigating) {
+      if (this.state.lastNavActiveTheme === isNavigating) return
+      this.state.lastNavActiveTheme = isNavigating
+      if (isNavigating) {
+        this.bottomCardBg.setProperty(hmUI.prop.COLOR, 0x0d652d)
+        this.bottomCardBorder.setProperty(hmUI.prop.COLOR, 0x22c55e)
+        this.bottomSecondary.setProperty(hmUI.prop.COLOR, 0xd1fae5)
+      } else {
+        this.bottomCardBg.setProperty(hmUI.prop.COLOR, 0x1a2436)
+        this.bottomCardBorder.setProperty(hmUI.prop.COLOR, 0x334155)
+        this.bottomSecondary.setProperty(hmUI.prop.COLOR, 0x93c5fd)
+      }
+    },
+
+    setArrowIfChanged(type, modifier) {
+      const k = `${type || ''}|${modifier || ''}`
+      if (k === this.state.lastArrowKey) return
+      this.state.lastArrowKey = k
+      drawArrowIcon(this.arrowCanvas, type, modifier)
+    },
+
     updateHud() {
       const { nav, liveNav, gpsValid, gpsLat, gpsLon, zoom, followGps } = this.state
       this.updateClock()
 
       if (!followGps) {
         this.leftActionBtn.setProperty(hmUI.prop.TEXT, '◎')
-        this.leftActionBtn.setProperty(hmUI.prop.COLOR, 0x60a5fa)
+        this.leftActionBtn.setProperty(hmUI.prop.COLOR, 0x38bdf8)
       } else if (nav || (liveNav && liveNav.active)) {
         this.leftActionBtn.setProperty(hmUI.prop.TEXT, '✕')
         this.leftActionBtn.setProperty(hmUI.prop.COLOR, 0xffffff)
@@ -751,17 +852,17 @@ Page(
         this.leftActionBtn.setProperty(hmUI.prop.COLOR, 0x94a3b8)
       }
 
-      // Priority 1: Live Google Maps notification data from Android Bridge
       if (liveNav && liveNav.active) {
+        this.setBottomCardTheme(true)
         this.topEtaText.setProperty(hmUI.prop.TEXT, liveNav.eta || (nav ? formatEtaShort(nav.duration) : `Z${zoom}`))
-        drawArrowIcon(this.arrowCanvas, liveNav.maneuver || 'straight', '')
-        this.bottomPrimary.setProperty(hmUI.prop.TEXT, liveNav.distNext || 'Dang di')
+        this.setArrowIfChanged(liveNav.maneuver || 'straight', '')
+        this.bottomPrimary.setProperty(hmUI.prop.TEXT, liveNav.distNext || 'Dang dan duong')
         this.bottomSecondary.setProperty(hmUI.prop.TEXT, liveNav.street || 'Google Maps Live')
         return
       }
 
-      // Priority 2: OSRM Route (from Share or Zepp Settings)
       if (nav) {
+        this.setBottomCardTheme(true)
         const refLat = gpsValid ? gpsLat : nav.originLat
         const refLon = gpsValid ? gpsLon : nav.originLon
         const steps = Array.isArray(nav.steps) ? nav.steps : []
@@ -785,16 +886,16 @@ Page(
         const info = maneuverInfo(nextStep.type, nextStep.modifier)
 
         this.topEtaText.setProperty(hmUI.prop.TEXT, formatEtaShort(remDur))
-        drawArrowIcon(this.arrowCanvas, nextStep.type, nextStep.modifier)
+        this.setArrowIfChanged(nextStep.type, nextStep.modifier)
         this.bottomPrimary.setProperty(hmUI.prop.TEXT, formatDist(stepDist))
         this.bottomSecondary.setProperty(hmUI.prop.TEXT, nextStep.name || info.text)
         return
       }
 
-      // Priority 3: Free-browse dark map mode
+      this.setBottomCardTheme(false)
       this.topEtaText.setProperty(hmUI.prop.TEXT, `Z${zoom}`)
-      drawArrowIcon(this.arrowCanvas, 'straight', '')
-      this.bottomPrimary.setProperty(hmUI.prop.TEXT, gpsValid ? 'GPS OK' : 'Tim GPS...')
+      this.setArrowIfChanged('straight', '')
+      this.bottomPrimary.setProperty(hmUI.prop.TEXT, gpsValid ? 'GPS san sang' : 'Tim GPS...')
       this.bottomSecondary.setProperty(hmUI.prop.TEXT, 'Mo GG Maps tren DT')
     }
   })
