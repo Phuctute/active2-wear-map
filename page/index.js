@@ -66,177 +66,220 @@ Page(
         color: 0x000000
       })
 
-      // Static thin outer rim frame (drawn once, zero runtime redraw)
-      hmUI.createWidget(hmUI.widget.ARC, {
-        x: 3,
-        y: 3,
-        w: 460,
-        h: 460,
-        radius: 230,
-        start_angle: -90,
-        end_angle: 270,
-        line_width: 3,
-        color: 0x2a2f3a
+      // Top Header (y: 24..48): tap to toggle wrist vibration
+      this.statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 158,
+        y: 32,
+        w: 8,
+        h: 8,
+        radius: 4,
+        color: 0x5f6368
       })
 
-      const addPill = (x, y, w, h, radius, fill) => {
-        hmUI.createWidget(hmUI.widget.FILL_RECT, { x, y, w, h, radius, color: 0x2e3440 })
-        return hmUI.createWidget(hmUI.widget.FILL_RECT, {
-          x: x + 2,
-          y: y + 2,
-          w: w - 4,
-          h: h - 4,
-          radius: Math.max(2, radius - 2),
-          color: fill
-        })
-      }
+      this.topMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 170,
+        y: 24,
+        w: 124,
+        h: 24,
+        color: 0x9aa0a6,
+        text_size: 20,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: this.getTopMetaStr()
+      })
 
-      // Top-Center Giant Direction Icon (136x136, single accent color focal point)
+      // Zone 1 — Larger 148x148 Circular Shield + 124x124 Bold Material PNG (+67% area)
+      this.heroShield = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 44,
+        y: 68,
+        w: 148,
+        h: 148,
+        radius: 74,
+        color: 0x202226
+      })
+
       this.heroIcon = hmUI.createWidget(hmUI.widget.IMG, {
-        x: 165,
-        y: 20,
-        w: 136,
-        h: 136,
+        x: 56,
+        y: 80,
+        w: 124,
+        h: 124,
         src: 'nav_idle.png'
       })
       this.state.lastArrowKey = 'nav_idle.png'
 
-      // Left Shoulder Pill: Clock (tap to toggle wrist vibration)
-      this.leftPill = addPill(42, 114, 104, 34, 17, 0x14171d)
-      this.clockText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 42,
-        y: 114,
-        w: 104,
-        h: 34,
-        color: 0xcbd5e1,
-        text_size: 22,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: this.getClockStr()
-      })
-
-      // Right Shoulder Pill: Arrival Time (or battery % when idle)
-      this.rightPill = addPill(320, 114, 104, 34, 17, 0x14171d)
-      this.rightMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 320,
-        y: 114,
-        w: 104,
-        h: 34,
-        color: 0xcbd5e1,
-        text_size: 22,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: this.getBatStr() || '--%'
-      })
-
-      // Equator Bordered Street Pill (clean white text)
-      this.streetCard = addPill(32, 166, 402, 74, 24, 0x0f1217)
-      this.streetText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 44,
-        y: 168,
-        w: 378,
-        h: 70,
+      this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 198,
+        y: 82,
+        w: 190,
+        h: 78,
         color: 0xffffff,
-        text_size: 36,
+        text_size: 58,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text_style: hmUI.text_style.WRAP,
         text: 'WearMap'
       })
 
-      // Lower-Center Hero Distance (crisp monochrome white)
-      this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 64,
-        y: 246,
-        w: 338,
-        h: 74,
-        color: 0xffffff,
-        text_size: 62,
+      this.actionSubText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 198,
+        y: 162,
+        w: 208,
+        h: 40,
+        color: 0xe8eaed,
+        text_size: 28,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text: 'Sẵn sàng'
+        text: 'Chờ lộ trình'
       })
 
-      // Bottom Bordered Telemetry Capsule
-      this.footerCard = addPill(78, 328, 310, 74, 37, 0x14171d)
-      this.etaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 96,
-        y: 332,
-        w: 132,
-        h: 38,
+      // Zone 2 — Material Dark Equator Street Pill (neutral charcoal)
+      this.streetCard = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 28,
+        y: 222,
+        w: 410,
+        h: 84,
+        radius: 26,
+        color: 0x1e2024
+      })
+
+      this.streetText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 42,
+        y: 225,
+        w: 382,
+        h: 78,
         color: 0xffffff,
-        text_size: 30,
+        text_size: 32,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text: 'Chờ Maps'
+        text_style: hmUI.text_style.WRAP,
+        text: 'Mở Google Maps trên ĐT và bấm Bắt đầu'
       })
 
+      // Zone 3 — Wear OS Telemetry Footer
       hmUI.createWidget(hmUI.widget.FILL_RECT, {
         x: 232,
-        y: 338,
+        y: 324,
         w: 2,
-        h: 26,
-        color: 0x3a414f
+        h: 70,
+        color: 0x26292e
+      })
+
+      this.etaText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 68,
+        y: 316,
+        w: 158,
+        h: 50,
+        color: 0x34a853,
+        text_size: 40,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: '-- min'
+      })
+
+      this.arrivalText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 92,
+        y: 368,
+        w: 134,
+        h: 28,
+        color: 0x9aa0a6,
+        text_size: 22,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: 'Bridge'
       })
 
       this.remDistText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 238,
-        y: 332,
-        w: 132,
-        h: 38,
-        color: 0xcbd5e1,
-        text_size: 30,
+        x: 240,
+        y: 316,
+        w: 158,
+        h: 50,
+        color: 0x8ab4f8,
+        text_size: 40,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: '-- km'
       })
 
-      this.subMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 112,
-        y: 372,
-        w: 242,
-        h: 24,
-        color: 0x94a3b8,
-        text_size: 20,
+      this.speedText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 240,
+        y: 368,
+        w: 134,
+        h: 28,
+        color: 0x9aa0a6,
+        text_size: 22,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: 'Chạm đồng bộ'
       })
 
+      // Sleek 6px progress ring (quantized updates to avoid frame stutter)
+      this.arcTrack = hmUI.createWidget(hmUI.widget.ARC, {
+        x: 2,
+        y: 2,
+        w: 462,
+        h: 462,
+        radius: 231,
+        start_angle: -90,
+        end_angle: 270,
+        line_width: 6,
+        color: 0x202327
+      })
+
+      this.arcFill = hmUI.createWidget(hmUI.widget.ARC, {
+        x: 2,
+        y: 2,
+        w: 462,
+        h: 462,
+        radius: 231,
+        start_angle: -90,
+        end_angle: -45,
+        line_width: 6,
+        color: 0x0f9d58
+      })
+      this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
+
       const onTopTap = () => this.toggleVib()
-      this.leftPill.addEventListener(hmUI.event.CLICK_UP, onTopTap)
-      this.clockText.addEventListener(hmUI.event.CLICK_UP, onTopTap)
+      this.statusDot.addEventListener(hmUI.event.CLICK_UP, onTopTap)
+      this.topMetaText.addEventListener(hmUI.event.CLICK_UP, onTopTap)
 
       const onSyncTap = () => this.syncFromPhone(true)
       this.bgRect.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.heroShield.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.heroIcon.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.rightPill.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.rightMetaText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.distText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.actionSubText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.streetCard.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.streetText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.distText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.footerCard.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.etaText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.arrivalText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.remDistText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.subMetaText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.speedText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
 
       this.state.clockTimer = setInterval(() => {
-        this.setPropCached('clockText', this.clockText, hmUI.prop.TEXT, this.getClockStr())
+        this.setPropCached('topMeta', this.topMetaText, hmUI.prop.TEXT, this.getTopMetaStr())
       }, 15000)
 
       this.renderHud()
-      this.syncFromPhone(false)
-      this.request({ method: 'START_LIVE_SYNC', params: {} }).catch(() => {})
+      // Single fast startup RPC (returns cached live state + kicks poller cleanly)
+      this.request({ method: 'START_LIVE_SYNC', params: {} })
+        .then((res) => {
+          if (!res) return
+          if (typeof res.bridgeConnected === 'boolean') this.state.bridgeConnected = res.bridgeConnected
+          if (typeof res.vibEnabled === 'boolean') this.state.vibEnabled = res.vibEnabled
+          if (res.live) this.applyState(res.live)
+          else this.renderHud()
+        })
+        .catch(() => {})
     },
 
-    getClockStr() {
+    getTopMetaStr() {
+      let clockStr = '--:--'
       try {
         const h = this.timeSensor.getHours()
         const m = this.timeSensor.getMinutes()
-        return `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}`
-      } catch (e) {
-        return '--:--'
-      }
+        clockStr = `${h < 10 ? '0' : ''}${h}:${m < 10 ? '0' : ''}${m}`
+      } catch (e) {}
+      const bat = this.getBatStr()
+      return bat ? `${clockStr} · ${bat}` : clockStr
     },
 
     getBatStr() {
@@ -433,58 +476,78 @@ Page(
     },
 
     renderHud() {
-      this.setPropCached('clockText', this.clockText, hmUI.prop.TEXT, this.getClockStr())
+      this.setPropCached('topMeta', this.topMetaText, hmUI.prop.TEXT, this.getTopMetaStr())
       const live = this.state.live
       const active = Boolean(live && live.active)
       const maneuver = (live && live.maneuver) || 'straight'
       const meters = active ? parseDistMeters(live.distNext) : null
       const theme = getUrgencyTheme(active, maneuver, meters)
 
-      const iconSrc = getManeuverIconSrc(active, maneuver, theme.tier)
+      const iconSrc = getManeuverIconSrc(active, maneuver)
       if (iconSrc !== this.state.lastArrowKey) {
         this.state.lastArrowKey = iconSrc
         this.heroIcon.setProperty(hmUI.prop.SRC, iconSrc)
       }
+      this.setPropCached('shieldCol', this.heroShield, hmUI.prop.COLOR, theme.ring)
 
       if (!active) {
-        this.setPropCached('right', this.rightMetaText, hmUI.prop.TEXT, this.getBatStr() || '--%')
-        this.setPropCached('streetSize', this.streetText, hmUI.prop.TEXT_SIZE, 36)
-        this.setPropCached('street', this.streetText, hmUI.prop.TEXT, 'WearMap')
-        this.setPropCached('distSize', this.distText, hmUI.prop.TEXT_SIZE, 44)
+        this.setPropCached('arcVis', this.arcFill, hmUI.prop.VISIBLE, false)
+        this.setPropCached('dotCol', this.statusDot, hmUI.prop.COLOR, this.state.bridgeConnected ? 0x34a853 : 0x5f6368)
+        this.setPropCached('distSize', this.distText, hmUI.prop.TEXT_SIZE, 40)
         this.setPropCached('distCol', this.distText, hmUI.prop.COLOR, 0xffffff)
-        this.setPropCached('dist', this.distText, hmUI.prop.TEXT, this.state.bridgeConnected ? 'Sẵn sàng' : 'Chờ Bridge')
-        this.setPropCached('eta', this.etaText, hmUI.prop.TEXT, this.state.bridgeConnected ? 'Đã nối' : 'Offline')
-        this.setPropCached('rem', this.remDistText, hmUI.prop.TEXT, '-- km')
-        this.setPropCached('sub', this.subMetaText, hmUI.prop.TEXT, 'Chạm đồng bộ')
+        this.setPropCached('distText', this.distText, hmUI.prop.TEXT, 'WearMap')
+        this.setPropCached('subText', this.actionSubText, hmUI.prop.TEXT, this.state.bridgeConnected ? 'Sẵn sàng' : 'Chờ Bridge')
+        this.setPropCached('streetSize', this.streetText, hmUI.prop.TEXT_SIZE, 26)
+        this.setPropCached('streetText', this.streetText, hmUI.prop.TEXT, 'Mở Google Maps trên ĐT và bấm Bắt đầu')
+        this.setPropCached('etaCol', this.etaText, hmUI.prop.COLOR, this.state.bridgeConnected ? 0x34a853 : 0x9aa0a6)
+        this.setPropCached('etaText', this.etaText, hmUI.prop.TEXT, this.state.bridgeConnected ? 'Đã nối' : 'Offline')
+        this.setPropCached('arrText', this.arrivalText, hmUI.prop.TEXT, 'Bridge')
+        this.setPropCached('remText', this.remDistText, hmUI.prop.TEXT, '-- km')
+        this.setPropCached('spdText', this.speedText, hmUI.prop.TEXT, 'Chạm đồng bộ')
         return
       }
 
+      const isArrive = String(maneuver).toLowerCase().includes('arrive')
+      const progress = isArrive
+        ? 1
+        : meters !== null
+        ? Math.max(0.06, Math.min(1, 1 - meters / Math.max(200, this.state.turnMaxMeters)))
+        : 0.15
+      // Quantize progress ring to 8-degree steps to minimize full-screen ARC repaints
+      const arcEnd = -90 + Math.round((progress * 360) / 8) * 8
+      this.setPropCached('arcVis', this.arcFill, hmUI.prop.VISIBLE, true)
+      this.setPropCached('arcEnd', this.arcFill, hmUI.prop.END_ANGLE, arcEnd)
+      this.setPropCached('arcCol', this.arcFill, hmUI.prop.COLOR, theme.ring)
+
       const actionLabel = maneuverFallbackLabel(maneuver)
       const hasDist = Boolean(live.distNext)
-      const primaryDist = hasDist ? live.distNext : actionLabel
+      const primaryVal = hasDist ? live.distNext : actionLabel
+      const actionSubVal = hasDist ? actionLabel : 'Tiếp tục'
+
       const rawStreet = (live.street || '').trim()
       const streetVal =
-        !rawStreet || rawStreet.toLowerCase() === primaryDist.toLowerCase()
-          ? actionLabel
+        !rawStreet ||
+        rawStreet.toLowerCase() === primaryVal.toLowerCase() ||
+        rawStreet.toLowerCase() === actionSubVal.toLowerCase()
+          ? 'Theo tuyến đường Google Maps'
           : rawStreet
 
-      this.setPropCached('right', this.rightMetaText, hmUI.prop.TEXT, live.arrival || this.getBatStr() || '--:--')
-
-      const streetSz = streetVal.length > 26 ? 26 : streetVal.length > 16 ? 30 : 36
-      this.setPropCached('streetSize', this.streetText, hmUI.prop.TEXT_SIZE, streetSz)
-      this.setPropCached('street', this.streetText, hmUI.prop.TEXT, streetVal)
-
-      const distSz = !hasDist ? 44 : primaryDist.length <= 5 ? 62 : primaryDist.length <= 7 ? 54 : 44
+      this.setPropCached('dotCol', this.statusDot, hmUI.prop.COLOR, theme.ring)
+      const distSz = !hasDist ? 44 : primaryVal.length <= 4 ? 66 : primaryVal.length <= 6 ? 58 : 44
       this.setPropCached('distSize', this.distText, hmUI.prop.TEXT_SIZE, distSz)
-      this.setPropCached('distCol', this.distText, hmUI.prop.COLOR, theme.tier === 'imm' ? 0xf87171 : 0xffffff)
-      this.setPropCached('dist', this.distText, hmUI.prop.TEXT, primaryDist)
+      this.setPropCached('distCol', this.distText, hmUI.prop.COLOR, theme.distColor)
+      this.setPropCached('distText', this.distText, hmUI.prop.TEXT, primaryVal)
+      this.setPropCached('subText', this.actionSubText, hmUI.prop.TEXT, actionSubVal)
+      this.setPropCached('streetSize', this.streetText, hmUI.prop.TEXT_SIZE, streetVal.length > 22 ? 27 : 32)
+      this.setPropCached('streetText', this.streetText, hmUI.prop.TEXT, streetVal)
 
-      this.setPropCached('eta', this.etaText, hmUI.prop.TEXT, live.eta || '-- min')
-      this.setPropCached('rem', this.remDistText, hmUI.prop.TEXT, live.remDist || '-- km')
+      this.setPropCached('etaCol', this.etaText, hmUI.prop.COLOR, 0x34a853)
+      this.setPropCached('etaText', this.etaText, hmUI.prop.TEXT, live.eta || 'Đang đi')
+      this.setPropCached('arrText', this.arrivalText, hmUI.prop.TEXT, live.arrival ? `Đến ${live.arrival}` : 'Google Maps')
 
+      this.setPropCached('remText', this.remDistText, hmUI.prop.TEXT, live.remDist || '-- km')
       const speedKmh = live && typeof live.speedKmh === 'number' ? live.speedKmh : 0
-      const subStr = speedKmh >= 2 ? `${speedKmh} km/h · ${actionLabel}` : actionLabel
-      this.setPropCached('sub', this.subMetaText, hmUI.prop.TEXT, subStr)
+      this.setPropCached('spdText', this.speedText, hmUI.prop.TEXT, speedKmh >= 2 ? `${speedKmh} km/h` : 'Đang dẫn')
     }
   })
 )

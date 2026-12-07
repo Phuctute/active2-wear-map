@@ -13,48 +13,47 @@ export function parseDistMeters(str) {
 
 export function getUrgencyTheme(active, maneuver, meters) {
   if (!active) {
-    return { tier: 'idle', ring: 0x60a5fa, arrow: 0x60a5fa, distColor: 0x94a3b8 }
+    return { tier: 'idle', ring: 0x202226, arrow: 0x8ab4f8, distColor: 0xffffff }
   }
   const isArrive = String(maneuver || '').toLowerCase().includes('arrive')
   if (isArrive || (meters !== null && meters <= 60)) {
-    return { tier: 'imm', ring: 0xf87171, arrow: 0xf87171, distColor: 0xf87171 }
+    return { tier: 'imminent', ring: 0xea4335, arrow: 0xffffff, distColor: 0xfef08a }
   }
   if (meters !== null && meters <= 200) {
-    return { tier: 'soon', ring: 0xfbbf24, arrow: 0xfbbf24, distColor: 0xfbbf24 }
+    return { tier: 'soon', ring: 0xf9ab00, arrow: 0xffffff, distColor: 0xffffff }
   }
-  return { tier: 'far', ring: 0x4ade80, arrow: 0x4ade80, distColor: 0x4ade80 }
+  return { tier: 'far', ring: 0x0f9d58, arrow: 0xffffff, distColor: 0xffffff }
 }
 
-export function getManeuverIconSrc(active, maneuver, tier = 'far') {
+export function getManeuverIconSrc(active, maneuver) {
   if (!active) return 'nav_idle.png'
-  const prefix = tier === 'imm' || tier === 'soon' ? tier : 'far'
   const m = String(maneuver || 'straight').toLowerCase().replace(/\s+/g, '_')
   const known = {
-    straight: 'straight',
-    left: 'left',
-    right: 'right',
-    slight_left: 'slight_left',
-    slight_right: 'slight_right',
-    sharp_left: 'sharp_left',
-    sharp_right: 'sharp_right',
-    uturn_left: 'uturn_left',
-    uturn: 'uturn_left',
-    uturn_right: 'uturn_right',
-    fork_left: 'fork_left',
-    fork_right: 'fork_right',
-    merge_left: 'merge_left',
-    merge_right: 'merge_right',
-    merge: 'merge',
-    roundabout_1: 'roundabout_1',
-    roundabout_2: 'roundabout_2',
-    roundabout_3: 'roundabout_3',
-    roundabout_4: 'roundabout_4',
-    roundabout: 'roundabout_2',
-    arrive_left: 'arrive_left',
-    arrive_right: 'arrive_right',
-    arrive: 'arrive'
+    straight: 'nav_straight.png',
+    left: 'nav_left.png',
+    right: 'nav_right.png',
+    slight_left: 'nav_slight_left.png',
+    slight_right: 'nav_slight_right.png',
+    sharp_left: 'nav_sharp_left.png',
+    sharp_right: 'nav_sharp_right.png',
+    uturn_left: 'nav_uturn_left.png',
+    uturn: 'nav_uturn_left.png',
+    uturn_right: 'nav_uturn_right.png',
+    fork_left: 'nav_fork_left.png',
+    fork_right: 'nav_fork_right.png',
+    merge_left: 'nav_merge_left.png',
+    merge_right: 'nav_merge_right.png',
+    merge: 'nav_merge.png',
+    roundabout_1: 'nav_roundabout_1.png',
+    roundabout_2: 'nav_roundabout_2.png',
+    roundabout_3: 'nav_roundabout_3.png',
+    roundabout_4: 'nav_roundabout_4.png',
+    roundabout: 'nav_roundabout_2.png',
+    arrive_left: 'nav_arrive_left.png',
+    arrive_right: 'nav_arrive_right.png',
+    arrive: 'nav_arrive.png'
   }
-  return `nav_${prefix}_${known[m] || 'straight'}.png`
+  return known[m] || 'nav_straight.png'
 }
 
 export function getRoundaboutExit(maneuver) {

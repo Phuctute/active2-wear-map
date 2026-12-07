@@ -42,7 +42,7 @@ AppSideService(
       if (this.state.pollTimer || !this.isBridgeEnabled()) return
       this.state.pollTimer = setInterval(() => {
         this.pollBridge()
-      }, 1000)
+      }, 700)
       this.pollBridge()
     },
 
@@ -96,7 +96,7 @@ AppSideService(
         const res = await this.fetch({
           url: BRIDGE_URL,
           method: 'GET',
-          timeout: 1200
+          timeout: 600
         })
         const data = parseJsonBody(res.body)
         if (!data || typeof data !== 'object') return
@@ -166,7 +166,9 @@ AppSideService(
         return
       }
       if (method === 'GET_NAV_STATE') {
-        await this.pollBridge()
+        if (!this.state.fetching) {
+          await this.pollBridge()
+        }
         res(null, {
           live: this.state.lastPushed,
           bridgeConnected: this.state.bridgeConnected === true,
