@@ -13,16 +13,16 @@ export function parseDistMeters(str) {
 
 export function getUrgencyTheme(active, maneuver, meters) {
   if (!active) {
-    return { tier: 'idle', ring: 0x202226, arrow: 0x8ab4f8, distColor: 0xffffff }
+    return { tier: 'idle', ring: 0x202226, banner: 0x1e2024, arrow: 0x8ab4f8, distColor: 0xffffff }
   }
   const isArrive = String(maneuver || '').toLowerCase().includes('arrive')
   if (isArrive || (meters !== null && meters <= 60)) {
-    return { tier: 'imminent', ring: 0xea4335, arrow: 0xffffff, distColor: 0xfef08a }
+    return { tier: 'imminent', ring: 0xea4335, banner: 0xb91c1c, arrow: 0xffffff, distColor: 0xfef08a }
   }
   if (meters !== null && meters <= 200) {
-    return { tier: 'soon', ring: 0xf9ab00, arrow: 0xffffff, distColor: 0xffffff }
+    return { tier: 'soon', ring: 0xf9ab00, banner: 0xb45309, arrow: 0xffffff, distColor: 0xffffff }
   }
-  return { tier: 'far', ring: 0x0f9d58, arrow: 0xffffff, distColor: 0xffffff }
+  return { tier: 'far', ring: 0x10b981, banner: 0x0b6e41, arrow: 0xffffff, distColor: 0xffffff }
 }
 
 export function getManeuverIconSrc(active, maneuver) {
