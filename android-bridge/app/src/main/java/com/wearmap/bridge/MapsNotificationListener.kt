@@ -87,8 +87,27 @@ class MapsNotificationListener : NotificationListenerService() {
         val effectiveText = text.ifBlank { rvTexts.getOrNull(1).orEmpty() }
         val street = extractStreet(effectiveTitle, effectiveText, bigText)
 
-        val etaCandidates = listOf(subText, infoText, summaryText, bigText) + textLines + extraStrings + rvTexts + listOf(title, text)
-        val etaInfo = parseSubText(etaCandidates.filter { it.isNotBlank() }.joinToString(" | "))
+        val etaCandidates = (listOf(subText, infoText, summaryText, bigText) + textLines + extraStrings + rvTexts)
+            .filter { line ->
+                line.isNotBlank() && (
+                    ETA_REGEX.containsMatchIn(line) ||
+                    TIME_REGEX.containsMatchIn(line) ||
+                    line.contains("·") ||
+                    line.contains("•") ||
+                    line.contains("(")
+                )
+            }
+        var etaInfo = parseSubText(etaCandidates.joinToString(" | "))
+        if (etaInfo.second.equals(distNext, ignoreCase = true) && etaInfo.first.isNotBlank()) {
+            val etaMins = Regex("""(\d+)\s*(?:min|h)""").find(etaInfo.first)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+            val sameLineConfirmed = etaCandidates.any { line ->
+                line.contains(etaInfo.second, ignoreCase = true) &&
+                    (TIME_REGEX.containsMatchIn(line) || ETA_REGEX.containsMatchIn(line))
+            }
+            if (etaMins >= 3 && !sameLineConfirmed) {
+                etaInfo = Triple(etaInfo.first, "", etaInfo.third)
+            }
+        }
 
         NavStateStore.debugNotif = allFields.take(4).joinToString(" / ").take(120)
 

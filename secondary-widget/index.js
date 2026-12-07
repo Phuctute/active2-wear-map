@@ -39,33 +39,33 @@ SecondaryWidget(
       })
 
       this.arcTrack = hmUI.createWidget(hmUI.widget.ARC, {
-        x: 6,
-        y: 6,
-        w: 454,
-        h: 454,
-        radius: 227,
+        x: 2,
+        y: 2,
+        w: 462,
+        h: 462,
+        radius: 231,
         start_angle: -90,
         end_angle: 270,
-        line_width: 8,
-        color: 0x1a2436
+        line_width: 10,
+        color: 0x162030
       })
 
       this.arcFill = hmUI.createWidget(hmUI.widget.ARC, {
-        x: 6,
-        y: 6,
-        w: 454,
-        h: 454,
-        radius: 227,
+        x: 2,
+        y: 2,
+        w: 462,
+        h: 462,
+        radius: 231,
         start_angle: -90,
         end_angle: -45,
-        line_width: 8,
+        line_width: 10,
         color: 0x10b981
       })
       this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
 
       this.statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 180,
-        y: 26,
+        x: 184,
+        y: 36,
         w: 8,
         h: 8,
         radius: 4,
@@ -73,85 +73,76 @@ SecondaryWidget(
       })
 
       this.clockText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 190,
-        y: 18,
-        w: 86,
+        x: 193,
+        y: 28,
+        w: 80,
         h: 24,
         color: 0x94a3b8,
-        text_size: 19,
+        text_size: 20,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: this.getClockStr()
       })
 
       this.heroCanvas = hmUI.createWidget(hmUI.widget.CANVAS, {
-        x: 159,
-        y: 48,
-        w: 148,
-        h: 148
+        x: 145,
+        y: 52,
+        w: 176,
+        h: 176
       })
-      drawTurnArrow(this.heroCanvas, 148, false, 'straight', getUrgencyTheme(false, 'straight', null))
+      drawTurnArrow(this.heroCanvas, 176, false, 'straight', getUrgencyTheme(false, 'straight', null))
       this.state.lastArrowKey = '0|straight|idle'
 
       this.roundaboutExitText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 211,
-        y: 101,
-        w: 44,
-        h: 38,
+        x: 204,
+        y: 111,
+        w: 58,
+        h: 52,
         color: 0xffffff,
-        text_size: 28,
+        text_size: 40,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: ''
       })
 
       this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 38,
-        y: 200,
-        w: 390,
-        h: 62,
+        x: 53,
+        y: 232,
+        w: 360,
+        h: 66,
         color: 0xffffff,
-        text_size: 58,
+        text_size: 64,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: 'WearMap'
       })
 
-      hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 46,
-        y: 268,
-        w: 374,
-        h: 68,
-        radius: 18,
-        color: 0x0d131f
-      })
-      hmUI.createWidget(hmUI.widget.STROKE_RECT, {
-        x: 46,
-        y: 268,
-        w: 374,
-        h: 68,
-        radius: 18,
-        line_width: 2,
-        color: 0x1e293b
-      })
       this.streetText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 58,
-        y: 272,
-        w: 350,
-        h: 60,
-        color: 0xf1f5f9,
+        x: 73,
+        y: 302,
+        w: 320,
+        h: 52,
+        color: 0xe2e8f0,
         text_size: 25,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text_style: hmUI.text_style.WRAP,
-        text: 'Mở Google Maps trên ĐT và bấm Bắt đầu'
+        text: 'Mở Google Maps trên ĐT'
+      })
+
+      hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 153,
+        y: 358,
+        w: 160,
+        h: 2,
+        color: 0x1e293b
       })
 
       this.etaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 78,
-        y: 344,
-        w: 310,
-        h: 38,
+        x: 113,
+        y: 364,
+        w: 240,
+        h: 36,
         color: 0x22c55e,
         text_size: 32,
         align_h: hmUI.align.CENTER_H,
@@ -160,15 +151,15 @@ SecondaryWidget(
       })
 
       this.tripText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 98,
-        y: 386,
-        w: 270,
-        h: 28,
+        x: 143,
+        y: 399,
+        w: 180,
+        h: 24,
         color: 0x94a3b8,
         text_size: 19,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text: 'Chạm để mở toàn màn hình'
+        text: 'Chạm mở toàn màn hình'
       })
 
       const openFull = () => {
@@ -182,6 +173,7 @@ SecondaryWidget(
       this.distText.addEventListener(hmUI.event.CLICK_UP, openFull)
       this.streetText.addEventListener(hmUI.event.CLICK_UP, openFull)
       this.etaText.addEventListener(hmUI.event.CLICK_UP, openFull)
+      this.tripText.addEventListener(hmUI.event.CLICK_UP, openFull)
 
       this.renderHud()
       this.syncFromPhone()
@@ -266,7 +258,7 @@ SecondaryWidget(
       const arrowKey = `${active ? 1 : 0}|${maneuver}|${theme.tier}`
       if (arrowKey !== this.state.lastArrowKey) {
         this.state.lastArrowKey = arrowKey
-        drawTurnArrow(this.heroCanvas, 148, active, maneuver, theme)
+        drawTurnArrow(this.heroCanvas, 176, active, maneuver, theme)
       }
       this.roundaboutExitText.setProperty(hmUI.prop.TEXT, active ? getRoundaboutExit(maneuver) : '')
 
@@ -278,10 +270,10 @@ SecondaryWidget(
         this.statusDot.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x22c55e : 0x475569)
         this.distText.setProperty(hmUI.prop.COLOR, 0xffffff)
         this.distText.setProperty(hmUI.prop.TEXT, 'WearMap')
-        this.streetText.setProperty(hmUI.prop.TEXT, 'Mở Google Maps trên ĐT và bấm Bắt đầu')
+        this.streetText.setProperty(hmUI.prop.TEXT, 'Mở Google Maps trên ĐT')
         this.etaText.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x22c55e : 0x94a3b8)
         this.etaText.setProperty(hmUI.prop.TEXT, this.state.bridgeConnected ? 'Đã kết nối Bridge' : 'Chờ Bridge')
-        this.tripText.setProperty(hmUI.prop.TEXT, 'Chạm để mở toàn màn hình')
+        this.tripText.setProperty(hmUI.prop.TEXT, 'Chạm mở toàn màn hình')
         return
       }
 
@@ -322,7 +314,7 @@ SecondaryWidget(
       this.etaText.setProperty(hmUI.prop.COLOR, 0x22c55e)
       this.etaText.setProperty(hmUI.prop.TEXT, topRow || 'Đang dẫn đường')
 
-      this.tripText.setProperty(hmUI.prop.TEXT, live.remDist ? `Còn ${live.remDist}` : 'Chạm để mở toàn màn hình')
+      this.tripText.setProperty(hmUI.prop.TEXT, live.remDist ? `Còn ${live.remDist}` : 'Chạm mở toàn màn hình')
     }
   })
 )

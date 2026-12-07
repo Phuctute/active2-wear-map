@@ -54,20 +54,20 @@ AppWidget(
 
       this.arrowCanvas = hmUI.createWidget(hmUI.widget.CANVAS, {
         x: 14,
-        y: 46,
-        w: 84,
-        h: 84
+        y: 44,
+        w: 88,
+        h: 88
       })
-      drawTurnArrow(this.arrowCanvas, 84, false, 'straight', getUrgencyTheme(false, 'straight', null))
+      drawTurnArrow(this.arrowCanvas, 88, false, 'straight', getUrgencyTheme(false, 'straight', null), 0x0d131f)
       this.state.lastArrowKey = '0|straight|idle'
 
       this.roundaboutExitText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 38,
+        x: 40,
         y: 72,
         w: 36,
         h: 30,
         color: 0xffffff,
-        text_size: 20,
+        text_size: 21,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: ''
@@ -182,7 +182,7 @@ AppWidget(
       const arrowKey = `${active ? 1 : 0}|${maneuver}|${theme.tier}`
       if (arrowKey !== this.state.lastArrowKey) {
         this.state.lastArrowKey = arrowKey
-        drawTurnArrow(this.arrowCanvas, 84, active, maneuver, theme)
+        drawTurnArrow(this.arrowCanvas, 88, active, maneuver, theme, 0x0d131f)
       }
       this.roundaboutExitText.setProperty(hmUI.prop.TEXT, active ? getRoundaboutExit(maneuver) : '')
 

@@ -28,7 +28,6 @@ Page(
       bridgeConnected: false,
       vibEnabled: true,
       vibLocalOverride: null,
-      keepAwake: true,
       brightActive: false,
       turnMaxMeters: 500,
       nearBuzzed: false,
@@ -70,35 +69,36 @@ Page(
         color: 0x000000
       })
 
+      // Outer 360 bezel progress ring (inner edge r = 221px; all widgets stay <= 214px)
       this.arcTrack = hmUI.createWidget(hmUI.widget.ARC, {
-        x: 6,
-        y: 6,
-        w: 454,
-        h: 454,
-        radius: 227,
+        x: 2,
+        y: 2,
+        w: 462,
+        h: 462,
+        radius: 231,
         start_angle: -90,
         end_angle: 270,
-        line_width: 8,
-        color: 0x1a2436
+        line_width: 10,
+        color: 0x162030
       })
 
       this.arcFill = hmUI.createWidget(hmUI.widget.ARC, {
-        x: 6,
-        y: 6,
-        w: 454,
-        h: 454,
-        radius: 227,
+        x: 2,
+        y: 2,
+        w: 462,
+        h: 462,
+        radius: 231,
         start_angle: -90,
         end_angle: -45,
-        line_width: 8,
+        line_width: 10,
         color: 0x10b981
       })
       this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
 
-      // Compact top status meta (centered)
+      // Minimal top meta (tap to toggle wrist vibration)
       this.statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 160,
-        y: 26,
+        x: 162,
+        y: 36,
         w: 8,
         h: 8,
         radius: 4,
@@ -106,175 +106,103 @@ Page(
       })
 
       this.topMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 170,
-        y: 18,
-        w: 126,
+        x: 173,
+        y: 28,
+        w: 120,
         h: 24,
         color: 0x94a3b8,
-        text_size: 19,
+        text_size: 20,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: this.getTopMetaStr()
       })
 
-      // Compact side quick pills
-      this.leftPillBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 46,
-        y: 105,
-        w: 76,
-        h: 42,
-        radius: 21,
-        color: 0x0f172a
-      })
-      hmUI.createWidget(hmUI.widget.STROKE_RECT, {
-        x: 46,
-        y: 105,
-        w: 76,
-        h: 42,
-        radius: 21,
-        line_width: 2,
-        color: 0x1e293b
-      })
-      this.leftPillText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 48,
-        y: 108,
-        w: 72,
-        h: 36,
-        color: 0x60a5fa,
-        text_size: 17,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: '5p'
-      })
-
-      // Enlarged 156x156 hero turn emblem + Beeline exit digit
+      // Open 180x180 hero turn arrow (~2x larger arrow stroke)
       this.heroCanvas = hmUI.createWidget(hmUI.widget.CANVAS, {
-        x: 155,
-        y: 48,
-        w: 156,
-        h: 156
+        x: 143,
+        y: 52,
+        w: 180,
+        h: 180
       })
-      const idleTheme = getUrgencyTheme(false, 'straight', null)
-      drawTurnArrow(this.heroCanvas, 156, false, 'straight', idleTheme)
+      drawTurnArrow(this.heroCanvas, 180, false, 'straight', getUrgencyTheme(false, 'straight', null))
       this.state.lastArrowKey = '0|straight|idle'
 
       this.roundaboutExitText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 209,
-        y: 102,
-        w: 48,
-        h: 42,
+        x: 203,
+        y: 112,
+        w: 60,
+        h: 54,
         color: 0xffffff,
-        text_size: 32,
+        text_size: 42,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: ''
       })
 
-      this.rightPillBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 344,
-        y: 105,
-        w: 76,
-        h: 42,
-        radius: 21,
-        color: 0x0f172a
-      })
-      hmUI.createWidget(hmUI.widget.STROKE_RECT, {
-        x: 344,
-        y: 105,
-        w: 76,
-        h: 42,
-        radius: 21,
-        line_width: 2,
-        color: 0x1e293b
-      })
-      this.rightPillText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 346,
-        y: 108,
-        w: 72,
-        h: 36,
-        color: 0x22c55e,
-        text_size: 17,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: 'Rung'
-      })
-
-      // Enlarged 62px primary distance
+      // Giant 68px primary distance
       this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 38,
-        y: 206,
-        w: 390,
-        h: 64,
+        x: 53,
+        y: 234,
+        w: 360,
+        h: 68,
         color: 0xffffff,
-        text_size: 62,
+        text_size: 68,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: 'WearMap'
       })
 
-      // Elevated street card
-      hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 46,
-        y: 274,
-        w: 374,
-        h: 68,
-        radius: 18,
-        color: 0x0d131f
-      })
-      hmUI.createWidget(hmUI.widget.STROKE_RECT, {
-        x: 46,
-        y: 274,
-        w: 374,
-        h: 68,
-        radius: 18,
-        line_width: 2,
-        color: 0x1e293b
-      })
+      // Borderless clean street instruction
       this.streetText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 58,
-        y: 278,
-        w: 350,
-        h: 60,
-        color: 0xf1f5f9,
+        x: 73,
+        y: 304,
+        w: 320,
+        h: 52,
+        color: 0xe2e8f0,
         text_size: 26,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text_style: hmUI.text_style.WRAP,
-        text: 'Mở Google Maps trên ĐT và bấm Bắt đầu'
+        text: 'Mở Google Maps trên ĐT'
       })
 
-      // Enlarged 34px ETA row + compact secondary telemetry
+      hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 153,
+        y: 360,
+        w: 160,
+        h: 2,
+        color: 0x1e293b
+      })
+
+      // Large green ETA · arrival
       this.etaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 78,
-        y: 348,
-        w: 310,
-        h: 40,
+        x: 113,
+        y: 364,
+        w: 240,
+        h: 36,
         color: 0x22c55e,
-        text_size: 34,
+        text_size: 32,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: 'Đang kết nối...'
       })
 
+      // Compact remaining km + live speed
       this.tripText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 108,
-        y: 390,
-        w: 250,
-        h: 28,
+        x: 143,
+        y: 399,
+        w: 180,
+        h: 24,
         color: 0x94a3b8,
-        text_size: 19,
+        text_size: 20,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: 'Chạm để đồng bộ'
       })
 
-      const onLeftTap = () => this.toggleAwakeMode()
-      this.leftPillBg.addEventListener(hmUI.event.CLICK_UP, onLeftTap)
-      this.leftPillText.addEventListener(hmUI.event.CLICK_UP, onLeftTap)
-
-      const onRightTap = () => this.toggleVib()
-      this.rightPillBg.addEventListener(hmUI.event.CLICK_UP, onRightTap)
-      this.rightPillText.addEventListener(hmUI.event.CLICK_UP, onRightTap)
+      const onTopTap = () => this.toggleVib()
+      this.statusDot.addEventListener(hmUI.event.CLICK_UP, onTopTap)
+      this.topMetaText.addEventListener(hmUI.event.CLICK_UP, onTopTap)
 
       const onSyncTap = () => this.syncFromPhone(true)
       this.bgRect.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
@@ -283,6 +211,7 @@ Page(
       this.distText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.streetText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.etaText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.tripText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
 
       this.state.clockTimer = setInterval(() => {
         this.updateTopMeta()
@@ -325,21 +254,13 @@ Page(
       return this.state.vibLocalOverride !== null ? this.state.vibLocalOverride : this.state.vibEnabled
     },
 
-    toggleAwakeMode() {
-      this.state.keepAwake = !this.state.keepAwake
-      this.applyBrightPolicy(Boolean(this.state.live && this.state.live.active))
-      this.renderHud()
-      hmUI.showToast({ text: this.state.keepAwake ? 'Giữ sáng 5p' : 'Tiết kiệm pin (30s)' })
-    },
-
     toggleVib() {
       this.state.vibLocalOverride = !this.isVibActive()
-      this.renderHud()
-      hmUI.showToast({ text: this.isVibActive() ? 'Đã bật rung khi rẽ' : 'Đã tắt rung' })
+      hmUI.showToast({ text: this.isVibActive() ? 'Rung chỉ đường: BẬT' : 'Rung chỉ đường: TẮT' })
     },
 
     applyBrightPolicy(navActive) {
-      if (navActive && this.state.keepAwake) {
+      if (navActive) {
         try {
           setPageBrightTime({ brightTime: BRIGHT_MS })
           this.state.brightActive = true
@@ -510,23 +431,12 @@ Page(
       const meters = active ? parseDistMeters(live.distNext) : null
       const theme = getUrgencyTheme(active, maneuver, meters)
 
-      const speedKmh = live && typeof live.speedKmh === 'number' ? live.speedKmh : 0
-      const leftLabel = active && speedKmh >= 2 ? `${speedKmh}km` : this.state.keepAwake ? '5p' : '30s'
-      this.leftPillText.setProperty(hmUI.prop.TEXT, leftLabel)
-      this.leftPillText.setProperty(hmUI.prop.COLOR, this.state.keepAwake || speedKmh >= 2 ? 0x60a5fa : 0x64748b)
-
-      const vibOn = this.isVibActive()
-      this.rightPillText.setProperty(hmUI.prop.TEXT, vibOn ? 'Rung' : 'Tắt')
-      this.rightPillText.setProperty(hmUI.prop.COLOR, vibOn ? 0x22c55e : 0x64748b)
-
       const arrowKey = `${active ? 1 : 0}|${maneuver}|${theme.tier}`
       if (arrowKey !== this.state.lastArrowKey) {
         this.state.lastArrowKey = arrowKey
-        drawTurnArrow(this.heroCanvas, 156, active, maneuver, theme)
+        drawTurnArrow(this.heroCanvas, 180, active, maneuver, theme)
       }
-
-      const exitDigit = active ? getRoundaboutExit(maneuver) : ''
-      this.roundaboutExitText.setProperty(hmUI.prop.TEXT, exitDigit)
+      this.roundaboutExitText.setProperty(hmUI.prop.TEXT, active ? getRoundaboutExit(maneuver) : '')
 
       if (!active) {
         if (this.state.lastArcEnd !== -1) {
@@ -536,7 +446,7 @@ Page(
         this.statusDot.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x22c55e : 0x475569)
         this.distText.setProperty(hmUI.prop.COLOR, 0xffffff)
         this.distText.setProperty(hmUI.prop.TEXT, 'WearMap')
-        this.streetText.setProperty(hmUI.prop.TEXT, 'Mở Google Maps trên ĐT và bấm Bắt đầu')
+        this.streetText.setProperty(hmUI.prop.TEXT, 'Mở Google Maps trên ĐT')
         this.etaText.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x22c55e : 0x94a3b8)
         this.etaText.setProperty(hmUI.prop.TEXT, this.state.bridgeConnected ? 'Đã kết nối Bridge' : 'Chờ Bridge')
         this.tripText.setProperty(hmUI.prop.TEXT, 'Chạm để đồng bộ')
@@ -580,6 +490,7 @@ Page(
       this.etaText.setProperty(hmUI.prop.COLOR, 0x22c55e)
       this.etaText.setProperty(hmUI.prop.TEXT, topRow || 'Đang dẫn đường')
 
+      const speedKmh = live && typeof live.speedKmh === 'number' ? live.speedKmh : 0
       const bottomParts = []
       if (live.remDist) bottomParts.push(`Còn ${live.remDist}`)
       if (speedKmh >= 2) bottomParts.push(`${speedKmh} km/h`)
