@@ -339,10 +339,10 @@ export function createNavHud(hmUI, { onTopTap, onBodyTap, initialTop = '--:--', 
     x: 0, y: 0, w: 466, h: 466, color: 0x000000
   })
   const statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-    x: 158, y: 32, w: 8, h: 8, radius: 4, color: 0x5f6368
+    x: 144, y: 40, w: 10, h: 10, radius: 5, color: 0x5f6368
   })
   const topMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
-    x: 170, y: 24, w: 124, h: 24, color: 0x9aa0a6, text_size: 20,
+    x: 156, y: 29, w: 158, h: 32, color: 0xd1d5db, text_size: 26,
     align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: initialTop
   })
   const heroShield = hmUI.createWidget(hmUI.widget.FILL_RECT, {
