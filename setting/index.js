@@ -27,14 +27,15 @@ AppSettingsPage({
       {
         style: {
           padding: '16px',
-          backgroundColor: '#0f172a',
+          backgroundColor: '#f8fafc',
+          color: '#0f172a',
           minHeight: '100vh'
         }
       },
       [
         Section(
           {
-            title: 'WearMap v3 — Wear OS Google Maps'
+            title: 'WearMap v3.2 — Wear OS Google Maps'
           },
           [
             Toggle({
@@ -45,7 +46,7 @@ AppSettingsPage({
             Text(
               {
                 paragraph: true,
-                style: { color: '#93c5fd', fontSize: '12px', marginBottom: '6px' }
+                style: { color: '#0369a1', fontSize: '12px', marginBottom: '6px' }
               },
               bridgeStatus
             ),
@@ -145,14 +146,14 @@ AppSettingsPage({
             Text(
               {
                 paragraph: true,
-                style: { color: '#60a5fa', fontSize: '14px', fontWeight: 'bold', marginBottom: '4px' }
+                style: { color: '#1d4ed8', fontSize: '14px', fontWeight: 'bold', marginBottom: '4px' }
               },
               summaryText
             ),
             Text(
               {
                 paragraph: true,
-                style: { color: '#cbd5e1', fontSize: '13px' }
+                style: { color: '#334155', fontSize: '13px' }
               },
               statusText
             )
