@@ -21,7 +21,11 @@ class MapsNotificationListener : NotificationListenerService() {
         )
         private val TIME_REGEX = Regex("""\b(\d{1,2}:\d{2})\b""")
         private val STREET_PREFIX_REGEX = Regex(
-            """^(?:rẽ\s+(?:trái|phải)\s+(?:về\s+hướng|vào)|đi\s+thẳng\s+vào|tiếp\s+tục\s+đi\s+theo|turn\s+(?:left|right)\s+onto|continue\s+onto)\s+""",
+            """^(?:rẽ\s+(?:ngoặt\s+)?(?:trái|phải)\s+(?:về\s+hướng|vào)|chếch\s+(?:sang\s+)?(?:trái|phải)\s+(?:vào|về\s+hướng)|giữ\s+làn\s+(?:trái|phải)(?:\s+để\s+đi\s+tiếp)?\s+(?:vào|theo)?|đi\s+theo\s+lối\s+ra(?:\s+thứ\s*\d+|\s+(?:đầu\s+tiên|thứ\s+(?:nhất|hai|ba|tư)))?\s+(?:vào|ra)?|nhập\s+(?:làn\s+)?vào|quay\s+đầu\s+(?:tại|vào)|đi\s+thẳng\s+vào|tiếp\s+tục\s+đi\s+theo|turn\s+(?:sharp\s+|slight\s+)?(?:left|right)\s+onto|keep\s+(?:left|right)\s+onto|merge\s+onto|take\s+(?:the\s+)?(?:\d+(?:st|nd|rd|th)\s+)?exit\s+(?:onto|to)|continue\s+onto)\s+""",
+            RegexOption.IGNORE_CASE
+        )
+        private val ROUNDABOUT_EXIT_REGEX = Regex(
+            """(?:lối\s+ra\s+thứ|ra\s+thứ|exit)\s*(\d)|\b(1st|2nd|3rd|4th|đầu\s+tiên|thứ\s+nhất|thứ\s+hai|thứ\s+ba|thứ\s+tư)\b""",
             RegexOption.IGNORE_CASE
         )
 
@@ -157,25 +161,115 @@ class MapsNotificationListener : NotificationListenerService() {
         val low = text.lowercase()
         return (DIST_REGEX.containsMatchIn(low) || ETA_REGEX.containsMatchIn(low)) && (
             low.contains("phút") || low.contains("phut") || low.contains("ph") || low.contains("min") ||
-            low.contains("rẽ") || low.contains("turn") ||
+            low.contains("rẽ") || low.contains("ngoặt") || low.contains("chếch") || low.contains("turn") ||
             low.contains("thẳng") || low.contains("straight") ||
+            low.contains("quay đầu") || low.contains("vòng xuyến") || low.contains("vòng xoay") ||
+            low.contains("nhập làn") || low.contains("lối ra") ||
+            low.contains("merge") || low.contains("exit") || low.contains("roundabout") ||
             low.contains("đã đến") || low.contains("arrive")
         )
     }
 
     private fun detectManeuver(raw: String): String {
         val s = raw.lowercase()
-        return when {
+        val hasLeft = s.contains("trái") || s.contains("left")
+        val hasRight = s.contains("phải") || s.contains("right")
+
+        if (
             s.contains("đã đến") || s.contains("đến nơi") || s.contains("đến đích") ||
-                s.contains("arrive") || s.contains("arrived") || s.contains("destination") -> "arrive"
-            s.contains("quay đầu") || s.contains("u-turn") || s.contains("uturn") -> "uturn"
-            s.contains("vòng xuyến") || s.contains("bùng binh") || s.contains("roundabout") || s.contains("rotary") -> "roundabout"
-            s.contains("chếch phải") || s.contains("slight right") || s.contains("keep right") -> "slight right"
-            s.contains("chếch trái") || s.contains("slight left") || s.contains("keep left") -> "slight left"
-            s.contains("rẽ phải") || s.contains("ngoặt phải") || s.contains("right") -> "right"
-            s.contains("rẽ trái") || s.contains("ngoặt trái") || s.contains("left") -> "left"
-            else -> "straight"
+            s.contains("arrive") || s.contains("arrived") || s.contains("destination")
+        ) {
+            return when {
+                s.contains("bên trái") || s.contains("on the left") -> "arrive_left"
+                s.contains("bên phải") || s.contains("on the right") -> "arrive_right"
+                else -> "arrive"
+            }
         }
+
+        if (s.contains("quay đầu") || s.contains("u-turn") || s.contains("uturn")) {
+            return if (hasRight && !hasLeft) "uturn_right" else "uturn_left"
+        }
+
+        if (
+            s.contains("vòng xuyến") || s.contains("bùng binh") ||
+            s.contains("vòng xoay") || s.contains("roundabout") || s.contains("rotary")
+        ) {
+            val em = ROUNDABOUT_EXIT_REGEX.find(s)
+            if (em != null) {
+                val d = em.groupValues[1]
+                val w = em.groupValues[2]
+                val exitNum = when {
+                    d in listOf("1", "2", "3", "4") -> d.toInt()
+                    w.startsWith("1") || w.contains("đầu tiên") || w.contains("thứ nhất") -> 1
+                    w.startsWith("2") || w.contains("thứ hai") -> 2
+                    w.startsWith("3") || w.contains("thứ ba") -> 3
+                    w.startsWith("4") || w.contains("thứ tư") -> 4
+                    else -> 0
+                }
+                if (exitNum in 1..4) return "roundabout_$exitNum"
+            }
+            return when {
+                hasLeft && !hasRight -> "roundabout_3"
+                hasRight && !hasLeft -> "roundabout_1"
+                else -> "roundabout"
+            }
+        }
+
+        if (s.contains("nhập làn") || s.contains("nhập vào") || s.contains("merge")) {
+            return when {
+                hasLeft && !hasRight -> "merge_left"
+                hasRight && !hasLeft -> "merge_right"
+                else -> "merge"
+            }
+        }
+
+        if (
+            s.contains("nhánh trái") || s.contains("lối ra bên trái") ||
+            Regex("""ngã\s*ba.*trái""").containsMatchIn(s) ||
+            s.contains("fork left") || s.contains("exit left") || s.contains("left exit")
+        ) {
+            return "fork_left"
+        }
+        if (
+            s.contains("nhánh phải") || s.contains("lối ra bên phải") ||
+            Regex("""ngã\s*ba.*phải""").containsMatchIn(s) ||
+            s.contains("fork right") || s.contains("exit right") || s.contains("right exit") ||
+            s.contains("lối ra") || s.contains("take exit") || s.contains("take the exit")
+        ) {
+            return "fork_right"
+        }
+
+        if (
+            s.contains("ngoặt trái") || Regex("""rẽ\s+gắt.*trái""").containsMatchIn(s) ||
+            s.contains("sharp left")
+        ) {
+            return "sharp_left"
+        }
+        if (
+            s.contains("ngoặt phải") || Regex("""rẽ\s+gắt.*phải""").containsMatchIn(s) ||
+            s.contains("sharp right")
+        ) {
+            return "sharp_right"
+        }
+
+        if (
+            Regex("""chếch.*trái""").containsMatchIn(s) || s.contains("giữ làn trái") ||
+            s.contains("đi về phía trái") || s.contains("slight left") ||
+            s.contains("keep left") || s.contains("bear left")
+        ) {
+            return "slight_left"
+        }
+        if (
+            Regex("""chếch.*phải""").containsMatchIn(s) || s.contains("giữ làn phải") ||
+            s.contains("đi về phía phải") || s.contains("slight right") ||
+            s.contains("keep right") || s.contains("bear right")
+        ) {
+            return "slight_right"
+        }
+
+        if (s.contains("rẽ trái") || s.contains("sang trái") || hasLeft) return "left"
+        if (s.contains("rẽ phải") || s.contains("sang phải") || hasRight) return "right"
+        return "straight"
     }
 
     private fun extractDistance(src: String): String? {

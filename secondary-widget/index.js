@@ -2,7 +2,13 @@ import * as hmUI from '@zos/ui'
 import { BasePage } from '@zeppos/zml/base-page'
 import { push } from '@zos/router'
 import { Time } from '@zos/sensor'
-import { parseDistMeters, getUrgencyTheme, drawTurnArrow } from '../utils/nav-ui'
+import {
+  parseDistMeters,
+  getUrgencyTheme,
+  drawTurnArrow,
+  getRoundaboutExit,
+  maneuverFallbackLabel
+} from '../utils/nav-ui'
 
 const SCREEN_SIZE = 466
 
@@ -58,71 +64,83 @@ SecondaryWidget(
       this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
 
       this.statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 184,
-        y: 30,
-        w: 10,
-        h: 10,
-        radius: 5,
+        x: 192,
+        y: 26,
+        w: 8,
+        h: 8,
+        radius: 4,
         color: 0x475569
       })
 
       this.clockText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 202,
-        y: 20,
-        w: 96,
-        h: 30,
+        x: 206,
+        y: 18,
+        w: 88,
+        h: 24,
         color: 0x94a3b8,
-        text_size: 22,
+        text_size: 19,
         align_h: hmUI.align.LEFT,
         align_v: hmUI.align.CENTER_V,
         text: this.getClockStr()
       })
 
       this.heroCanvas = hmUI.createWidget(hmUI.widget.CANVAS, {
-        x: 173,
-        y: 60,
-        w: 120,
-        h: 120
+        x: 159,
+        y: 48,
+        w: 148,
+        h: 148
       })
-      drawTurnArrow(this.heroCanvas, 120, false, 'straight', getUrgencyTheme(false, 'straight', null))
+      drawTurnArrow(this.heroCanvas, 148, false, 'straight', getUrgencyTheme(false, 'straight', null))
       this.state.lastArrowKey = '0|straight|idle'
 
-      this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 43,
-        y: 192,
-        w: 380,
-        h: 56,
+      this.roundaboutExitText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 211,
+        y: 101,
+        w: 44,
+        h: 38,
         color: 0xffffff,
-        text_size: 48,
+        text_size: 28,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
-        text: 'WearMap Nav'
+        text: ''
+      })
+
+      this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
+        x: 38,
+        y: 200,
+        w: 390,
+        h: 62,
+        color: 0xffffff,
+        text_size: 58,
+        align_h: hmUI.align.CENTER_H,
+        align_v: hmUI.align.CENTER_V,
+        text: 'WearMap'
       })
 
       hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 48,
-        y: 256,
-        w: 370,
-        h: 72,
+        x: 46,
+        y: 268,
+        w: 374,
+        h: 68,
         radius: 18,
         color: 0x0d131f
       })
       hmUI.createWidget(hmUI.widget.STROKE_RECT, {
-        x: 48,
-        y: 256,
-        w: 370,
-        h: 72,
+        x: 46,
+        y: 268,
+        w: 374,
+        h: 68,
         radius: 18,
         line_width: 2,
         color: 0x1e293b
       })
       this.streetText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 62,
-        y: 260,
-        w: 342,
-        h: 64,
+        x: 58,
+        y: 272,
+        w: 350,
+        h: 60,
         color: 0xf1f5f9,
-        text_size: 24,
+        text_size: 25,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text_style: hmUI.text_style.WRAP,
@@ -130,24 +148,24 @@ SecondaryWidget(
       })
 
       this.etaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 83,
-        y: 342,
-        w: 300,
-        h: 36,
+        x: 78,
+        y: 344,
+        w: 310,
+        h: 38,
         color: 0x22c55e,
-        text_size: 28,
+        text_size: 32,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: 'Chờ đồng bộ...'
       })
 
       this.tripText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 83,
-        y: 382,
-        w: 300,
-        h: 30,
+        x: 98,
+        y: 386,
+        w: 270,
+        h: 28,
         color: 0x94a3b8,
-        text_size: 20,
+        text_size: 19,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: 'Chạm để mở toàn màn hình'
@@ -160,6 +178,7 @@ SecondaryWidget(
       }
       this.bgRect.addEventListener(hmUI.event.CLICK_UP, openFull)
       this.heroCanvas.addEventListener(hmUI.event.CLICK_UP, openFull)
+      this.roundaboutExitText.addEventListener(hmUI.event.CLICK_UP, openFull)
       this.distText.addEventListener(hmUI.event.CLICK_UP, openFull)
       this.streetText.addEventListener(hmUI.event.CLICK_UP, openFull)
       this.etaText.addEventListener(hmUI.event.CLICK_UP, openFull)
@@ -247,8 +266,9 @@ SecondaryWidget(
       const arrowKey = `${active ? 1 : 0}|${maneuver}|${theme.tier}`
       if (arrowKey !== this.state.lastArrowKey) {
         this.state.lastArrowKey = arrowKey
-        drawTurnArrow(this.heroCanvas, 120, active, maneuver, theme)
+        drawTurnArrow(this.heroCanvas, 148, active, maneuver, theme)
       }
+      this.roundaboutExitText.setProperty(hmUI.prop.TEXT, active ? getRoundaboutExit(maneuver) : '')
 
       if (!active) {
         if (this.state.lastArcEnd !== -1) {
@@ -257,10 +277,10 @@ SecondaryWidget(
         }
         this.statusDot.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x22c55e : 0x475569)
         this.distText.setProperty(hmUI.prop.COLOR, 0xffffff)
-        this.distText.setProperty(hmUI.prop.TEXT, 'WearMap Nav')
+        this.distText.setProperty(hmUI.prop.TEXT, 'WearMap')
         this.streetText.setProperty(hmUI.prop.TEXT, 'Mở Google Maps trên ĐT và bấm Bắt đầu')
         this.etaText.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x22c55e : 0x94a3b8)
-        this.etaText.setProperty(hmUI.prop.TEXT, this.state.bridgeConnected ? 'Đã kết nối Bridge' : 'Chờ WearMap Bridge')
+        this.etaText.setProperty(hmUI.prop.TEXT, this.state.bridgeConnected ? 'Đã kết nối Bridge' : 'Chờ Bridge')
         this.tripText.setProperty(hmUI.prop.TEXT, 'Chạm để mở toàn màn hình')
         return
       }
@@ -286,8 +306,8 @@ SecondaryWidget(
 
       this.statusDot.setProperty(hmUI.prop.COLOR, theme.ring)
       this.distText.setProperty(hmUI.prop.COLOR, theme.distColor)
-      this.distText.setProperty(hmUI.prop.TEXT, live.distNext || 'Đang đi')
-      this.streetText.setProperty(hmUI.prop.TEXT, live.street || 'Theo tuyến đường Google Maps')
+      this.distText.setProperty(hmUI.prop.TEXT, live.distNext || maneuverFallbackLabel(maneuver))
+      this.streetText.setProperty(hmUI.prop.TEXT, live.street || maneuverFallbackLabel(maneuver))
 
       const topRow = [live.eta, live.arrival].filter(Boolean).join(' · ')
       this.etaText.setProperty(hmUI.prop.COLOR, 0x22c55e)
