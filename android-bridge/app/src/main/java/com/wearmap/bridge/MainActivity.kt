@@ -43,6 +43,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        startBridgeService(BridgeForegroundService.ACTION_REFRESH_LOCATION)
         handler.post(refreshTask)
     }
 
@@ -198,7 +199,13 @@ class MainActivity : Activity() {
         val tripLine = if (tripParts.isNotEmpty()) tripParts.joinToString(" • ") else "-"
 
         statusView.text = buildString {
+            val locLine = if (NavStateStore.hasLocation) {
+                "ĐÃ CÓ (#${NavStateStore.mapSeq})"
+            } else {
+                "Chờ quyền Vị trí / Tín hiệu"
+            }
             append("• Bridge Server (127.0.0.1:18421): ").append(if (svcOk) "ĐANG CHẠY" else "CHƯA BẬT").append("\n")
+            append("• Vị trí & Mini-Map: ").append(locLine).append("\n")
             append("• Quyền đọc thông báo Maps: ").append(if (listenerOk) "ĐÃ BẬT" else "CHƯA BẬT").append("\n")
             append("• Quyền Trợ năng (ETA / km): ").append(if (accessOk) "ĐÃ BẬT" else "CHƯA BẬT").append("\n")
             append("• Chỉ đường: ").append(navLine).append("\n")

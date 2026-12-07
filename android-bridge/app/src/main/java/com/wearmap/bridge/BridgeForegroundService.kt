@@ -45,6 +45,7 @@ class BridgeForegroundService : Service(), LocationListener {
     private var serverThread: Thread? = null
     private val clientPool = Executors.newFixedThreadPool(4)
     private var locationManager: LocationManager? = null
+    @Volatile private var lastGpsFixAt: Long = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -137,31 +138,57 @@ class BridgeForegroundService : Service(), LocationListener {
 
     private fun startLocationUpdates() {
         val hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        if (!hasFine) return
+        val hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!hasFine && !hasCoarse) return
         val lm = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
         locationManager = lm
         try {
             lm.removeUpdates(this)
-            val last = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-            if (last != null) {
-                NavStateStore.updateLocation(
-                    last.latitude,
-                    last.longitude,
-                    if (last.hasBearing()) last.bearing else null,
-                    0f
-                )
+            val providers = listOf(
+                LocationManager.GPS_PROVIDER,
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.PASSIVE_PROVIDER
+            )
+            var bestLast: Location? = null
+            for (p in providers) {
+                val loc = try { lm.getLastKnownLocation(p) } catch (_: Exception) { null } ?: continue
+                if (bestLast == null || loc.time > bestLast.time) {
+                    bestLast = loc
+                }
             }
-            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            if (bestLast != null) {
+                NavStateStore.updateLocation(
+                    bestLast.latitude,
+                    bestLast.longitude,
+                    if (bestLast.hasBearing()) bestLast.bearing else null,
+                    0f,
+                    fromGps = false
+                )
+                MiniMapRenderer.prefetchAsync(bestLast.latitude, bestLast.longitude)
+            }
+            if (hasFine && lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 // minDistance = 0f ensures stationary zero-speed callbacks arrive instead of sticking on old speed
                 lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1500L, 0f, this)
+            }
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 4000L, 10f, this)
             }
         } catch (_: SecurityException) {}
     }
 
     override fun onLocationChanged(location: Location) {
-        val spd = if (location.hasSpeed()) location.speed else 0f
+        val isGps = location.provider == LocationManager.GPS_PROVIDER
+        val now = System.currentTimeMillis()
+        if (isGps) {
+            lastGpsFixAt = now
+        } else if (now - lastGpsFixAt < 10_000L) {
+            // Keep accurate GPS position while outdoors
+            return
+        }
+        val spd = if (isGps && location.hasSpeed()) location.speed else 0f
         val brg = if (location.hasBearing()) location.bearing else null
-        NavStateStore.updateLocation(location.latitude, location.longitude, brg, spd)
+        NavStateStore.updateLocation(location.latitude, location.longitude, brg, spd, fromGps = isGps)
+        MiniMapRenderer.prefetchAsync(location.latitude, location.longitude)
     }
 
     private fun startHttpServer() {
@@ -192,7 +219,10 @@ class BridgeForegroundService : Service(), LocationListener {
                     NavStateStore.lat,
                     NavStateStore.lon,
                     NavStateStore.bearing,
-                    trail
+                    trail,
+                    NavStateStore.active,
+                    NavStateStore.maneuver,
+                    NavStateStore.distNextMeters
                 )
                 val headers = buildString {
                     append("HTTP/1.1 200 OK\r\n")

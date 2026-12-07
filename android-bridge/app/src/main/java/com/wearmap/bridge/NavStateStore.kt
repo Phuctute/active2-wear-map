@@ -42,10 +42,18 @@ object NavStateStore {
     private var lastMapBumpAt: Long = 0L
 
     @Synchronized
-    fun updateLocation(newLat: Double, newLon: Double, newBearing: Float?, newSpeed: Float) {
+    fun updateLocation(
+        newLat: Double,
+        newLon: Double,
+        newBearing: Float?,
+        newSpeed: Float,
+        fromGps: Boolean = true
+    ) {
         val now = System.currentTimeMillis()
-        speed = if (newSpeed >= 0f) newSpeed else 0f
-        speedUpdatedAt = now
+        if (fromGps) {
+            speed = if (newSpeed >= 0f) newSpeed else 0f
+            speedUpdatedAt = now
+        }
 
         val prevLat = lat
         val prevLon = lon
@@ -122,6 +130,9 @@ object NavStateStore {
         navSource: String = "gmaps"
     ) {
         val wasActive = active
+        val prevTurn = maneuver
+        val prevDist = distNext
+        val now = System.currentTimeMillis()
         active = isActive
         source = navSource
         distNext = dist
@@ -145,8 +156,10 @@ object NavStateStore {
         }
         if (!wasActive && isActive && hasLocation) {
             mapSeq++
+        } else if (wasActive && isActive && hasLocation && (prevTurn != turnType || prevDist != dist)) {
+            mapSeq++
         }
-        ts = System.currentTimeMillis()
+        ts = now
     }
 
     @Synchronized

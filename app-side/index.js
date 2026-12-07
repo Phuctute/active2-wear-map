@@ -151,14 +151,14 @@ AppSideService(
       this.state.mapResetTimer = setTimeout(() => {
         this.state.mapTransferring = false
         this.state.mapResetTimer = null
-      }, 6500)
+      }, 11000)
 
       const slot = this.state.mapSlot
       const rawName = `map_raw_${slot}.png`
       const outPath = `data://download/map_${slot}.png`
       const url = `${BRIDGE_MAP_URL}?seq=${seq}`
       try {
-        const dlTask = this.download(url, { filePath: rawName, timeout: 2500 })
+        const dlTask = this.download(url, { filePath: rawName, timeout: 8000 })
         dlTask.onSuccess = async () => {
           try {
             await this.convert({
@@ -263,6 +263,9 @@ AppSideService(
     async onRequest(req, res) {
       const { method } = req || {}
       if (method === 'START_LIVE_SYNC') {
+        // Reset lastMapSeq whenever watch UI opens so the current map tile always pushes cleanly
+        this.state.lastMapSeq = 0
+        this.state.lastMapSentAt = 0
         this.startPoller(true)
         res(null, {
           ok: true,
