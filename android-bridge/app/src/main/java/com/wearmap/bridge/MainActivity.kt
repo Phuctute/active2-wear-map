@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -16,6 +17,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -90,7 +92,43 @@ class MainActivity : Activity() {
         root.addView(title)
         root.addView(subtitle)
         root.addView(statusView)
-        root.addView(makeSpacer(24))
+        root.addView(makeSpacer(20))
+
+        val destInput = EditText(this).apply {
+            hint = "Nhập điểm đến (vd: Hồ Gươm, Sân bay Nội Bài...)"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#64748B"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setPadding(28, 24, 28, 24)
+            isSingleLine = true
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#111827"))
+                cornerRadius = 20f
+                setStroke(2, Color.parseColor("#334155"))
+            }
+        }
+        root.addView(destInput)
+        root.addView(makeSpacer(12))
+        root.addView(makeButton("Chỉ đường (Đường xanh + Mở GG Maps)", "#2563EB") {
+            val dest = destInput.text?.toString()?.trim().orEmpty()
+            if (dest.isEmpty()) {
+                Toast.makeText(this, "Vui lòng nhập điểm đến trước", Toast.LENGTH_SHORT).show()
+                return@makeButton
+            }
+            NavStateStore.setSharedDestination(dest)
+            Toast.makeText(this, "Đang gửi lộ trình xanh sang Active 2...", Toast.LENGTH_SHORT).show()
+            val navUri = Uri.parse("google.navigation:q=" + Uri.encode(dest))
+            val navIntent = Intent(Intent.ACTION_VIEW, navUri).apply {
+                setPackage("com.google.android.apps.maps")
+            }
+            try {
+                startActivity(navIntent)
+            } catch (_: Exception) {
+                val mapsIntent = packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")
+                if (mapsIntent != null) startActivity(mapsIntent)
+            }
+        })
+        root.addView(makeSpacer(18))
 
         root.addView(makeButton("1. Bật quyền đọc thông báo Google Maps", "#1A73E8") {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
@@ -204,9 +242,14 @@ class MainActivity : Activity() {
         val locOk = hasLocationPermission()
         val svcOk = BridgeForegroundService.isRunning
         val navLine = if (NavStateStore.active) {
-            "Đang dẫn đường: ${NavStateStore.distNext} • ${NavStateStore.street} (${NavStateStore.eta})"
+            "Đang dẫn đường: ${NavStateStore.distNext} • ${NavStateStore.street} (ETA: ${NavStateStore.eta.ifEmpty { "?" }})"
         } else {
             "Chờ Google Maps dẫn đường..."
+        }
+        val routeLine = if (NavStateStore.routePoints.size >= 2) {
+            "Đã đồng bộ (${NavStateStore.routePoints.size} điểm)"
+        } else {
+            "Chưa có lộ trình xanh"
         }
         val gpsLine = if (NavStateStore.lat != 0.0 || NavStateStore.lon != 0.0) {
             String.format("%.5f, %.5f (%.0f°)", NavStateStore.lat, NavStateStore.lon, NavStateStore.bearing)
@@ -219,6 +262,7 @@ class MainActivity : Activity() {
             append("• Quyền đọc thông báo Maps: ").append(if (listenerOk) "ĐÃ BẬT" else "CHƯA BẬT").append("\n")
             append("• Quyền Vị trí (GPS): ").append(if (locOk) "ĐÃ CẤP" else "CHƯA CẤP").append("\n")
             append("• GPS hiện tại: ").append(gpsLine).append("\n")
+            append("• Tuyến xanh: ").append(routeLine).append("\n")
             append("• Trạng thái Maps: ").append(navLine)
         }
     }

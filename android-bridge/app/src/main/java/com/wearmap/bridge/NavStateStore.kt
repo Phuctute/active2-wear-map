@@ -17,6 +17,11 @@ object NavStateStore {
     @Volatile var destQuery: String = ""
     @Volatile var sharedDest: String = ""
     @Volatile var sharedTs: Long = 0L
+    @Volatile var routePoints: List<Pair<Double, Double>> = emptyList()
+    @Volatile var destLat: Double = 0.0
+    @Volatile var destLon: Double = 0.0
+    @Volatile var routeVersion: Long = 0L
+    @Volatile var debugNotif: String = ""
     @Volatile var ts: Long = 0L
 
     @Synchronized
@@ -77,6 +82,24 @@ object NavStateStore {
     }
 
     @Synchronized
+    fun updateRoute(points: List<Pair<Double, Double>>, dLat: Double, dLon: Double) {
+        routePoints = points
+        destLat = dLat
+        destLon = dLon
+        routeVersion += 1L
+        ts = System.currentTimeMillis()
+    }
+
+    @Synchronized
+    fun clearRoute() {
+        routePoints = emptyList()
+        destLat = 0.0
+        destLon = 0.0
+        routeVersion += 1L
+        ts = System.currentTimeMillis()
+    }
+
+    @Synchronized
     fun toJson(): String {
         val obj = JSONObject()
         obj.put("active", active)
@@ -93,6 +116,8 @@ object NavStateStore {
         obj.put("destQuery", destQuery)
         obj.put("sharedDest", sharedDest)
         obj.put("sharedTs", sharedTs)
+        obj.put("routeVersion", routeVersion)
+        obj.put("debugNotif", debugNotif)
         obj.put("ts", ts)
         return obj.toString()
     }

@@ -1,17 +1,14 @@
 import { BaseSideService } from '@zeppos/zml/base-side'
-import { formatDist, formatEta, haversineMeters } from '../utils/geo'
+import { formatDist, formatEta, haversineMeters, latLonToPixel, pixelToLatLon } from '../utils/geo'
 
 const BRIDGE_BASE = 'http://127.0.0.1:18421'
 const BRIDGE_URL = `${BRIDGE_BASE}/state`
 const DEFAULT_CENTER = { lat: 21.0285, lon: 105.8542, name: 'Ha Noi' }
 const MAX_POLYLINE_POINTS = 140
 const MAX_STEPS = 40
-const MAX_TILE_CACHE = 64
-const MAX_TILE_QUEUE = 18
-const TILE_WORKERS = 3
 
 const GMAPS_DARK_STYLE = encodeURIComponent(
-  's.t:0|s.e:g|p.c:#ff0d131d,s.t:0|s.e:l.t.f|p.c:#ffe2e8f0,s.t:0|s.e:l.t.s|p.c:#ff0a0f18,s.t:2|p.v:off,s.t:4|p.v:off,s.t:3|s.e:g|p.c:#ff263547,s.t:3|s.e:g.s|p.c:#ff16202e,s.t:33|s.e:g|p.c:#ff3b526e,s.t:6|s.e:g|p.c:#ff071324,s.t:40|s.e:g|p.c:#ff0f241f'
+  's.t:0|s.e:g|p.c:#ff0b101a,s.t:0|s.e:l.t.f|p.c:#fff1f5f9,s.t:0|s.e:l.t.s|p.c:#ff070b12,s.t:2|p.v:off,s.t:4|p.v:off,s.t:3|s.e:g|p.c:#ff334966,s.t:3|s.e:g.s|p.c:#ff162233,s.t:33|s.e:g|p.c:#ff4d6b91,s.t:49|s.e:g|p.c:#ff4d6b91,s.t:6|s.e:g|p.c:#ff0a1c33,s.t:40|s.e:g|p.c:#ff0f2922'
 )
 
 const TILE_SERVERS = {
@@ -87,10 +84,9 @@ AppSideService(
     state: {
       watchGps: null,
       latestNav: null,
-      tileQueue: [],
-      activeWorkers: 0,
-      tileCache: new Map(),
-      currentZoom: null,
+      frameSending: false,
+      pendingFrameReq: null,
+      frameSlot: 0,
       pollTimer: null,
       bridgeFetching: false,
       bridgeConnected: null,
@@ -160,7 +156,10 @@ AppSideService(
 
         if (this.state.bridgeConnected !== true) {
           this.state.bridgeConnected = true
-          this.settings.setItem('bridge_status', 'Đã kết nối WearMap Bridge (Google Maps Live + Fast Tiles)')
+          this.settings.setItem('bridge_status', 'Đã kết nối WearMap Bridge (Retina Maps Live)')
+          if (this.state.latestNav && Array.isArray(this.state.latestNav.points)) {
+            this.syncRouteToBridge(this.state.latestNav)
+          }
         }
 
         if (typeof data.lat === 'number' && typeof data.lon === 'number' && (data.lat !== 0 || data.lon !== 0)) {
@@ -231,6 +230,21 @@ AppSideService(
       return dBearing >= 12
     },
 
+    async syncRouteToBridge(nav) {
+      try {
+        const body = nav && Array.isArray(nav.points) && nav.points.length >= 2
+          ? { points: nav.points, destLat: nav.destLat, destLon: nav.destLon }
+          : { points: [] }
+        await this.fetch({
+          url: `${BRIDGE_BASE}/route`,
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+          timeout: 2000
+        })
+      } catch (e) {}
+    },
+
     async handleBridgeRoute(destText, bridgeData) {
       try {
         const destLoc = await this.resolveInputLocation(destText)
@@ -251,6 +265,7 @@ AppSideService(
         this.settings.setItem('dest_coords_json', JSON.stringify(destLoc))
         this.settings.setItem('route_summary', `${destLoc.name} • ${formatDist(nav.distance)} (${formatEta(nav.duration)})`)
         this.settings.setItem('nav_status', `Đã đồng bộ tuyến đường từ Google Maps: ${destLoc.name}`)
+        await this.syncRouteToBridge(nav)
         this.call({
           method: 'ROUTE_UPDATE',
           params: { nav, style }
@@ -271,9 +286,9 @@ AppSideService(
         this.state.latestNav = null
         this.state.lastAutoDest = ''
         this.settings.setItem('latest_nav_json', '')
+        this.syncRouteToBridge(null)
         this.call({ method: 'ROUTE_CLEAR', params: {} })
       } else if (change.key === 'map_style' && change.newValue) {
-        this.state.tileCache.clear()
         this.call({ method: 'STYLE_UPDATE', params: { style: change.newValue } })
       } else if (change.key === 'bridge_enabled') {
         if (this.isBridgeEnabled()) {
@@ -403,6 +418,7 @@ AppSideService(
       if (this.state.watchGps || (origin && origin.trim())) {
         this.settings.setItem('nav_status', `Đã gửi lộ trình sang đồng hồ lúc ${new Date().toLocaleTimeString()}`)
       }
+      await this.syncRouteToBridge(nav)
 
       this.call({
         method: 'ROUTE_UPDATE',
@@ -438,6 +454,7 @@ AppSideService(
           this.state.latestNav = null
           this.state.lastAutoDest = ''
           this.settings.setItem('latest_nav_json', '')
+          this.syncRouteToBridge(null)
           res(null, { ok: true })
           return
         }
@@ -478,31 +495,28 @@ AppSideService(
           this.state.latestNav = nav
           this.settings.setItem('latest_nav_json', JSON.stringify(nav))
           this.settings.setItem('route_summary', `${destLoc.name} • ${formatDist(nav.distance)} (${formatEta(nav.duration)})`)
+          await this.syncRouteToBridge(nav)
           res(null, { nav })
           return
         }
 
-        if (method === 'GET_TILES_BATCH') {
-          const tiles = Array.isArray(params.tiles) ? params.tiles : []
-          if (typeof params.currentZoom === 'number') {
-            this.state.currentZoom = params.currentZoom
-            this.state.tileQueue = this.state.tileQueue.filter((t) => t.z === params.currentZoom)
+        if (method === 'GET_MAP_FRAME') {
+          const frameReq = {
+            lat: Number(params.lat || DEFAULT_CENTER.lat),
+            lon: Number(params.lon || DEFAULT_CENTER.lon),
+            z: Math.max(12, Math.min(18, parseInt(params.z || 16, 10))),
+            b: Number(params.b || 0),
+            style: params.style || 'dark',
+            rot: params.rot ? 1 : 0,
+            ay: Number(params.ay || 208),
+            reqId: String(params.reqId || Date.now())
           }
-          for (let i = 0; i < tiles.length; i++) {
-            this.enqueueTile(tiles[i])
+          res(null, { queued: true, reqId: frameReq.reqId })
+          if (this.state.frameSending) {
+            this.state.pendingFrameReq = frameReq
+          } else {
+            this.processFrameRequest(frameReq)
           }
-          res(null, { queued: tiles.length })
-          return
-        }
-
-        if (method === 'GET_TILE') {
-          this.enqueueTile({
-            z: params.z,
-            x: params.x,
-            y: params.y,
-            style: params.style || 'dark'
-          })
-          res(null, { queued: true })
           return
         }
 
@@ -512,95 +526,106 @@ AppSideService(
       }
     },
 
-    enqueueTile(tile) {
-      const style = tile.style || 'dark'
-      const key = `g3_${style}_${tile.z}_${tile.x}_${tile.y}`
-      this.state.currentZoom = tile.z
-
-      if (this.state.tileCache.has(key)) {
-        const cachedPath = this.state.tileCache.get(key)
-        try {
-          this.sendFile(cachedPath, {
-            key,
-            z: String(tile.z),
-            x: String(tile.x),
-            y: String(tile.y),
-            style: String(style)
-          })
-          return
-        } catch (e) {
-          this.state.tileCache.delete(key)
-        }
-      }
-
-      if (this.state.tileQueue.some((t) => t.key === key)) return
-
-      this.state.tileQueue = this.state.tileQueue.filter((t) => t.z === tile.z)
-      if (this.state.tileQueue.length >= MAX_TILE_QUEUE) {
-        this.state.tileQueue.shift()
-      }
-      this.state.tileQueue.push({ ...tile, style, key })
-      this.kickWorkers()
-    },
-
-    kickWorkers() {
-      while (this.state.activeWorkers < TILE_WORKERS && this.state.tileQueue.length > 0) {
-        this.runTileWorker()
-      }
-    },
-
-    async runTileWorker() {
-      this.state.activeWorkers += 1
+    async processFrameRequest(req) {
+      this.state.frameSending = true
       try {
-        while (this.state.tileQueue.length > 0) {
-          const job = this.state.tileQueue.shift()
-          if (this.state.currentZoom !== null && job.z !== this.state.currentZoom) {
-            continue
-          }
+        if (this.state.bridgeConnected === null && this.isBridgeEnabled()) {
+          await this.pollBridge()
+        }
+
+        const slot = (this.state.frameSlot++) % 2
+        const dlPath = `data://download/frame_${slot}.png`
+        const convPath = `data://download/frame_tga_${slot}.png`
+
+        let outMeta = {
+          type: 'frame',
+          lat: String(req.lat),
+          lon: String(req.lon),
+          z: String(req.z),
+          b: String(Math.round(req.b || 0)),
+          rot: String(req.rot ? 1 : 0),
+          ay: String(Math.round(req.ay || 208)),
+          style: String(req.style || 'dark'),
+          fallback: '0',
+          reqId: req.reqId
+        }
+
+        let pngPath = null
+        if (this.state.bridgeConnected === true) {
+          const frameUrl =
+            `${BRIDGE_BASE}/frame?lat=${req.lat}&lon=${req.lon}&z=${req.z}` +
+            `&b=${Math.round(req.b || 0)}&s=${encodeURIComponent(req.style || 'dark')}` +
+            `&rot=${req.rot ? 1 : 0}&ay=${Math.round(req.ay || 208)}&t=${Date.now()}`
           try {
-            const pngPath = await this.downloadTileSmart(job)
-            const converted = await this.convert({ filePath: pngPath })
-            const outPath = converted.targetFilePath
-
-            if (this.state.tileCache.size >= MAX_TILE_CACHE) {
-              const oldestKey = this.state.tileCache.keys().next().value
-              this.state.tileCache.delete(oldestKey)
-            }
-            this.state.tileCache.set(job.key, outPath)
-
-            if (this.state.currentZoom === null || job.z === this.state.currentZoom) {
-              this.sendFile(outPath, {
-                key: job.key,
-                z: String(job.z),
-                x: String(job.x),
-                y: String(job.y),
-                style: String(job.style)
-              })
-            }
+            pngPath = await this.downloadFileUrl(frameUrl, dlPath, 8000)
           } catch (e) {
-            this.error('Tile sync error', job.key, e)
+            pngPath = null
           }
         }
+
+        if (!pngPath) {
+          const cpx = latLonToPixel(req.lat, req.lon, req.z)
+          const maxTile = Math.pow(2, req.z) - 1
+          const tx = Math.max(0, Math.min(maxTile, Math.floor(cpx.x / 256)))
+          const ty = Math.max(0, Math.min(maxTile, Math.floor(cpx.y / 256)))
+          const tileCenter = pixelToLatLon((tx + 0.5) * 256, (ty + 0.5) * 256, req.z)
+          const urlFn = TILE_SERVERS[req.style] || TILE_SERVERS.dark
+          pngPath = await this.downloadFileUrl(urlFn(req.z, tx, ty), dlPath, 10000)
+          outMeta.lat = String(tileCenter.lat)
+          outMeta.lon = String(tileCenter.lon)
+          outMeta.b = '0'
+          outMeta.rot = '0'
+          outMeta.fallback = '1'
+        }
+
+        const converted = await this.convert({ filePath: pngPath, targetFilePath: convPath })
+        await this.sendFileSync(converted.targetFilePath, outMeta)
+      } catch (e) {
+        this.error('Frame sync error', e)
       } finally {
-        this.state.activeWorkers -= 1
+        this.state.frameSending = false
+        const next = this.state.pendingFrameReq
+        this.state.pendingFrameReq = null
+        if (next) {
+          this.processFrameRequest(next)
+        }
       }
     },
 
-    async downloadTileSmart(job) {
-      if (this.state.bridgeConnected === true) {
+    sendFileSync(filePath, params) {
+      return new Promise((resolve) => {
+        let settled = false
+        let timer = null
+        const finish = () => {
+          if (settled) return
+          settled = true
+          if (timer) clearTimeout(timer)
+          resolve()
+        }
         try {
-          const proxyUrl = `${BRIDGE_BASE}/tile?z=${job.z}&x=${job.x}&y=${job.y}&s=${job.style}`
-          return await this.downloadFileUrl(proxyUrl, job.key, 6000)
-        } catch (e) {}
-      }
-      const urlFn = TILE_SERVERS[job.style] || TILE_SERVERS.dark
-      return this.downloadFileUrl(urlFn(job.z, job.x, job.y), job.key, 12000)
+          const task = this.sendFile(filePath, params)
+          timer = setTimeout(() => {
+            try {
+              if (task && typeof task.cancel === 'function') task.cancel()
+            } catch (e) {}
+            finish()
+          }, 12000)
+          task.on('change', (ev) => {
+            const st = (ev && ev.data && ev.data.readyState) || task.readyState
+            if (st === 'transferred' || st === 'error' || st === 'canceled') {
+              finish()
+            }
+          })
+        } catch (e) {
+          finish()
+        }
+      })
     },
 
-    downloadFileUrl(url, key, timeout) {
+    downloadFileUrl(url, filePath, timeout) {
       return new Promise((resolve, reject) => {
         const task = this.download(url, {
-          filePath: `data://download/tile_${key}.png`,
+          filePath,
           timeout,
           headers: {
             'User-Agent': 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36'

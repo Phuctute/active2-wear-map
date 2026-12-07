@@ -5,7 +5,7 @@ const MODE_OPTIONS = [
 ]
 
 const STYLE_OPTIONS = [
-  { name: 'Google Maps Tối AMOLED + Giao thông', value: 'dark' },
+  { name: 'Google Maps Tối Wear OS (Khuyên dùng)', value: 'dark' },
   { name: 'Google Maps Sáng + Giao thông', value: 'voyager' },
   { name: 'Google Maps Vệ tinh', value: 'osm' }
 ]
@@ -34,7 +34,7 @@ AppSettingsPage({
       [
         Section(
           {
-            title: 'WearMap v2 — Google Maps Sync'
+            title: 'WearMap v3 — Wear OS Google Maps'
           },
           [
             Toggle({
