@@ -39,9 +39,9 @@ object MiniMapRenderer {
     private val tilePaint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
         val cm = android.graphics.ColorMatrix(
             floatArrayOf(
-                1.65f, 0f, 0f, 0f, 8f,
-                0f, 1.65f, 0f, 0f, 10f,
-                0f, 0f, 1.75f, 0f, 14f,
+                1.9f, 0f, 0f, 0f, -75f,
+                0f, 1.9f, 0f, 0f, -75f,
+                0f, 0f, 1.95f, 0f, -70f,
                 0f, 0f, 0f, 1f, 0f
             )
         )
@@ -156,7 +156,8 @@ object MiniMapRenderer {
         }
 
         return try {
-            val url = URL("https://basemaps.cartocdn.com/dark_nolabels/$z/$x/$y.png")
+            // Esri World Dark Gray Base uses {z}/{y}/{x} ordering and requires no API key
+            val url = URL("https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/$z/$y/$x")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 2500
                 readTimeout = 2500

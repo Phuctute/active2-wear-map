@@ -511,15 +511,29 @@ export function createNavHud(
 
   const mode = initialMode === 'hud' ? 'hud' : 'map'
 
-  // Shared black canvas
+  // Shared fullscreen backgrounds
   const bgRect = hmUI.createWidget(hmUI.widget.FILL_RECT, {
     x: 0, y: 0, w: 466, h: 466, color: 0x0b0f17
   })
-
-  // === MAP MODE LAYER (bottom z-order) ===
   const mapBgImg = hmUI.createWidget(hmUI.widget.IMG, {
     x: 0, y: 0, w: 466, h: 466, auto_scale: true, src: 'nav_idle.png'
   })
+  const hudBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 0, y: 0, w: 466, h: 466, color: 0x000000
+  })
+
+  // Shared perimeter progress ring placed above fullscreen BGs so it never blocks foreground buttons
+  const arcTrack = hmUI.createWidget(hmUI.widget.ARC, {
+    x: 2, y: 2, w: 462, h: 462, radius: 231,
+    start_angle: -90, end_angle: 270, line_width: 6, color: 0x202327
+  })
+  const arcFill = hmUI.createWidget(hmUI.widget.ARC, {
+    x: 2, y: 2, w: 462, h: 462, radius: 231,
+    start_angle: -90, end_angle: -45, line_width: 6, color: 0x0f9d58
+  })
+  arcFill.setProperty(hmUI.prop.VISIBLE, false)
+
+  // === MAP MODE LAYER ===
   const mapPuckImg = hmUI.createWidget(hmUI.widget.IMG, {
     x: 215, y: 180, w: 36, h: 36, src: 'nav_puck.png'
   })
@@ -543,13 +557,6 @@ export function createNavHud(
   const mapSpeedUnit = hmUI.createWidget(hmUI.widget.TEXT, {
     x: 54, y: 148, w: 82, h: 18, color: 0x9aa0a6, text_size: 13,
     align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'km/h'
-  })
-  const mapToggleBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-    x: 334, y: 116, w: 80, h: 44, radius: 22, color: 0x1e222a
-  })
-  const mapToggleText = hmUI.createWidget(hmUI.widget.TEXT, {
-    x: 334, y: 116, w: 80, h: 44, color: 0x8ab4f8, text_size: 20,
-    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'HUD'
   })
   const mapDockBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
     x: 30, y: 252, w: 406, h: 162, radius: 28, color: 0x101319
@@ -578,9 +585,6 @@ export function createNavHud(
   })
 
   // === CLASSIC HUD LAYER ===
-  const hudBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-    x: 0, y: 0, w: 466, h: 466, color: 0x000000
-  })
   const statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
     x: 144, y: 40, w: 10, h: 10, radius: 5, color: 0x5f6368
   })
@@ -629,34 +633,35 @@ export function createNavHud(
     x: 240, y: 364, w: 134, h: 26, color: 0x9aa0a6, text_size: 21,
     align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: idleSub
   })
-  const hudToggleBg = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-    x: 175, y: 406, w: 116, h: 32, radius: 16, color: 0x1e222a
-  })
-  const hudToggleText = hmUI.createWidget(hmUI.widget.TEXT, {
-    x: 175, y: 406, w: 116, h: 32, color: 0x8ab4f8, text_size: 18,
-    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'Bản đồ'
-  })
 
-  // === SHARED PERIMETER PROGRESS RING ===
-  const arcTrack = hmUI.createWidget(hmUI.widget.ARC, {
-    x: 2, y: 2, w: 462, h: 462, radius: 231,
-    start_angle: -90, end_angle: 270, line_width: 6, color: 0x202327
+  // === TOPMOST NATIVE BUTTONS FOR RELIABLE MODE SWITCHING ===
+  const mapToggleBtn = hmUI.createWidget(hmUI.widget.BUTTON, {
+    x: 326, y: 112, w: 88, h: 48, radius: 24,
+    normal_color: 0x1e222a, press_color: 0x334155,
+    color: 0x8ab4f8, text_size: 20, text: 'HUD',
+    click_func: () => {
+      if (onModeToggle) onModeToggle()
+    }
   })
-  const arcFill = hmUI.createWidget(hmUI.widget.ARC, {
-    x: 2, y: 2, w: 462, h: 462, radius: 231,
-    start_angle: -90, end_angle: -45, line_width: 6, color: 0x0f9d58
+  const hudToggleBtn = hmUI.createWidget(hmUI.widget.BUTTON, {
+    x: 169, y: 404, w: 128, h: 36, radius: 18,
+    normal_color: 0x1e222a, press_color: 0x334155,
+    color: 0x8ab4f8, text_size: 18, text: 'Bản đồ',
+    click_func: () => {
+      if (onModeToggle) onModeToggle()
+    }
   })
-  arcFill.setProperty(hmUI.prop.VISIBLE, false)
 
   const mapWidgets = [
     mapBgImg, mapPuckImg, mapTopPill, mapDot, mapTopText,
-    mapSpeedBg, mapSpeedVal, mapSpeedUnit, mapToggleBg, mapToggleText,
-    mapDockBg, mapShield, mapTurnIcon, mapDistText, mapActionText, mapStreetText, mapTripText
+    mapSpeedBg, mapSpeedVal, mapSpeedUnit,
+    mapDockBg, mapShield, mapTurnIcon, mapDistText, mapActionText, mapStreetText, mapTripText,
+    mapToggleBtn
   ]
   const hudWidgets = [
     hudBg, statusDot, topMetaText, heroShield, heroIcon, distText, actionSubText,
     streetCard, streetText, dividerBar, etaText, arrivalText, remDistText, speedText,
-    hudToggleBg, hudToggleText
+    hudToggleBtn
   ]
 
   if (onTopTap) {
@@ -665,12 +670,6 @@ export function createNavHud(
     mapTopPill.addEventListener(hmUI.event.CLICK_UP, onTopTap)
     mapDot.addEventListener(hmUI.event.CLICK_UP, onTopTap)
     mapTopText.addEventListener(hmUI.event.CLICK_UP, onTopTap)
-  }
-  if (onModeToggle) {
-    mapToggleBg.addEventListener(hmUI.event.CLICK_UP, onModeToggle)
-    mapToggleText.addEventListener(hmUI.event.CLICK_UP, onModeToggle)
-    hudToggleBg.addEventListener(hmUI.event.CLICK_UP, onModeToggle)
-    hudToggleText.addEventListener(hmUI.event.CLICK_UP, onModeToggle)
   }
   if (onBodyTap) {
     const bodyWidgets = [
