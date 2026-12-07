@@ -153,9 +153,12 @@ class MainActivity : Activity() {
 
         root.addView(makeButton("5. Mở Google Maps ngay", "#0F766E") {
             val mapsIntent = packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")
-            if (mapsIntent != null) {
+                ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/")).apply {
+                    setPackage("com.google.android.apps.maps")
+                }
+            try {
                 startActivity(mapsIntent)
-            } else {
+            } catch (_: Exception) {
                 Toast.makeText(this, "Không tìm thấy Google Maps trên máy", Toast.LENGTH_SHORT).show()
             }
         })
