@@ -62,6 +62,7 @@ AppSideService(
         eta: (data && data.eta) || '',
         remDist: (data && data.remDist) || '',
         arrival: (data && data.arrival) || '',
+        speedKmh: Math.round(((data && data.speed) || 0) * 3.6),
         bridgeConnected: this.state.bridgeConnected === true,
         vibEnabled: this.isVibEnabled()
       }
@@ -70,6 +71,10 @@ AppSideService(
     hasChanged(next) {
       const prev = this.state.lastPushed
       if (!prev) return true
+      const prevSpd = prev.speedKmh || 0
+      const nextSpd = next.speedKmh || 0
+      const spdChanged =
+        Math.abs(nextSpd - prevSpd) >= 2 || (prevSpd === 0) !== (nextSpd === 0)
       return (
         next.active !== prev.active ||
         next.distNext !== prev.distNext ||
@@ -79,7 +84,8 @@ AppSideService(
         next.remDist !== prev.remDist ||
         next.arrival !== prev.arrival ||
         next.bridgeConnected !== prev.bridgeConnected ||
-        next.vibEnabled !== prev.vibEnabled
+        next.vibEnabled !== prev.vibEnabled ||
+        spdChanged
       )
     },
 
