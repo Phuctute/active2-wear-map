@@ -116,9 +116,9 @@ Page(
       })
 
       this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 192,
+        x: 198,
         y: 88,
-        w: 194,
+        w: 188,
         h: 78,
         color: 0xffffff,
         text_size: 60,
@@ -128,9 +128,9 @@ Page(
       })
 
       this.actionSubText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 192,
+        x: 198,
         y: 168,
-        w: 214,
+        w: 208,
         h: 42,
         color: 0xcbd5e1,
         text_size: 28,

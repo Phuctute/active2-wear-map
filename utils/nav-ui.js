@@ -91,12 +91,15 @@ export function drawFilledArrowhead(canvas, tipX, tipY, dirX, dirY, size, color,
 // Open full-canvas vector arrow renderer (180x180 reference space; optional circular shield background)
 export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0x000000, shieldColor = null) {
   const s = size / 180
-  const px = (v) => Math.round(v * s)
-  const lw = Math.max(9, Math.round(21 * s))
-  const ghostLw = Math.max(5, Math.round(13 * s))
-  const elbowR = Math.max(5, Math.round(10 * s))
-  const headW = Math.max(5, Math.round(9 * s))
   const hasShield = shieldColor !== null && shieldColor !== undefined
+  const innerScale = hasShield ? 0.78 : 1
+  const px = (v) => Math.round(((v - 90) * innerScale + 90) * s)
+  const k = s * innerScale
+  const sc = (v) => Math.round(v * k)
+  const lw = Math.max(8, Math.round(21 * k))
+  const ghostLw = Math.max(5, Math.round(13 * k))
+  const elbowR = Math.max(4, Math.round(10 * k))
+  const headW = Math.max(4, Math.round(9 * k))
   const ghost = hasShield ? 0x0f172a : 0x475569
   const holeBg = hasShield ? shieldColor : bgColor
 
@@ -108,7 +111,7 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
 
   if (!active) {
     const idleC = theme.arrow || 0x3b82f6
-    canvas.setPaint({ color: idleC, line_width: Math.max(6, Math.round(11 * s)) })
+    canvas.setPaint({ color: idleC, line_width: Math.max(6, Math.round(11 * k)) })
     canvas.drawLine({ x1: px(90), y1: px(28), x2: px(44), y2: px(142), color: idleC })
     canvas.drawLine({ x1: px(90), y1: px(28), x2: px(136), y2: px(142), color: idleC })
     canvas.drawLine({ x1: px(44), y1: px(142), x2: px(90), y2: px(114), color: idleC })
@@ -121,14 +124,14 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
 
   if (m === 'arrive' || m === 'arrive_left' || m === 'arrive_right') {
     const pinX = m === 'arrive_left' ? 72 : m === 'arrive_right' ? 108 : 90
-    canvas.drawCircle({ center_x: px(pinX), center_y: px(60), radius: px(32), color: 0xef4444 })
-    canvas.drawCircle({ center_x: px(pinX), center_y: px(60), radius: px(12), color: c })
+    canvas.drawCircle({ center_x: px(pinX), center_y: px(60), radius: sc(32), color: 0xef4444 })
+    canvas.drawCircle({ center_x: px(pinX), center_y: px(60), radius: sc(12), color: c })
     canvas.setPaint({ color: c, line_width: lw })
     canvas.drawLine({ x1: px(pinX), y1: px(92), x2: px(pinX), y2: px(152), color: c })
     if (m === 'arrive_left') {
-      drawFilledArrowhead(canvas, px(136), px(66), -1, 0, 24 * s, c, headW)
+      drawFilledArrowhead(canvas, px(136), px(66), -1, 0, 24 * k, c, headW)
     } else if (m === 'arrive_right') {
-      drawFilledArrowhead(canvas, px(44), px(66), 1, 0, 24 * s, c, headW)
+      drawFilledArrowhead(canvas, px(44), px(66), 1, 0, 24 * k, c, headW)
     }
     return
   }
@@ -143,28 +146,28 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
     canvas.drawLine({ x1: px(startX), y1: px(48), x2: px(endX), y2: px(48), color: c })
     canvas.drawCircle({ center_x: px(endX), center_y: px(48), radius: elbowR, color: c })
     canvas.drawLine({ x1: px(endX), y1: px(48), x2: px(endX), y2: px(114), color: c })
-    drawFilledArrowhead(canvas, px(endX), px(148), 0, 1, 34 * s, c, headW)
+    drawFilledArrowhead(canvas, px(endX), px(148), 0, 1, 34 * k, c, headW)
     return
   }
 
   if (m.startsWith('roundabout')) {
-    canvas.drawCircle({ center_x: px(90), center_y: px(86), radius: px(38), color: ghost })
-    canvas.drawCircle({ center_x: px(90), center_y: px(86), radius: px(25), color: holeBg })
+    canvas.drawCircle({ center_x: px(90), center_y: px(86), radius: sc(38), color: ghost })
+    canvas.drawCircle({ center_x: px(90), center_y: px(86), radius: sc(25), color: holeBg })
     canvas.setPaint({ color: c, line_width: lw })
     canvas.drawLine({ x1: px(90), y1: px(124), x2: px(90), y2: px(158), color: c })
 
     if (m === 'roundabout_1') {
       canvas.drawLine({ x1: px(124), y1: px(86), x2: px(136), y2: px(86), color: c })
-      drawFilledArrowhead(canvas, px(160), px(86), 1, 0, 28 * s, c, headW)
+      drawFilledArrowhead(canvas, px(160), px(86), 1, 0, 28 * k, c, headW)
     } else if (m === 'roundabout_3') {
       canvas.drawLine({ x1: px(56), y1: px(86), x2: px(44), y2: px(86), color: c })
-      drawFilledArrowhead(canvas, px(20), px(86), -1, 0, 28 * s, c, headW)
+      drawFilledArrowhead(canvas, px(20), px(86), -1, 0, 28 * k, c, headW)
     } else if (m === 'roundabout_4') {
       canvas.drawLine({ x1: px(64), y1: px(112), x2: px(48), y2: px(128), color: c })
-      drawFilledArrowhead(canvas, px(30), px(146), -0.7, 0.7, 28 * s, c, headW)
+      drawFilledArrowhead(canvas, px(30), px(146), -0.7, 0.7, 28 * k, c, headW)
     } else {
       canvas.drawLine({ x1: px(90), y1: px(50), x2: px(90), y2: px(38), color: c })
-      drawFilledArrowhead(canvas, px(90), px(16), 0, -1, 28 * s, c, headW)
+      drawFilledArrowhead(canvas, px(90), px(16), 0, -1, 28 * k, c, headW)
     }
     return
   }
@@ -195,7 +198,7 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
       px(28),
       isLeft ? -0.71 : 0.71,
       -0.7,
-      32 * s,
+      32 * k,
       c,
       headW
     )
@@ -212,7 +215,7 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
     }
     canvas.setPaint({ color: c, line_width: lw })
     canvas.drawLine({ x1: px(90), y1: px(154), x2: px(90), y2: px(54), color: c })
-    drawFilledArrowhead(canvas, px(90), px(24), 0, -1, 34 * s, c, headW)
+    drawFilledArrowhead(canvas, px(90), px(24), 0, -1, 34 * k, c, headW)
     return
   }
 
@@ -234,7 +237,7 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
       px(108),
       isLeft ? -0.71 : 0.71,
       0.71,
-      34 * s,
+      34 * k,
       c,
       headW
     )
@@ -261,7 +264,7 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
       px(26),
       isLeft ? -0.74 : 0.74,
       -0.67,
-      32 * s,
+      32 * k,
       c,
       headW
     )
@@ -273,7 +276,7 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
     canvas.drawLine({ x1: px(38), y1: px(158), x2: px(38), y2: px(62), color: c })
     canvas.drawCircle({ center_x: px(38), center_y: px(62), radius: elbowR, color: c })
     canvas.drawLine({ x1: px(38), y1: px(62), x2: px(120), y2: px(62), color: c })
-    drawFilledArrowhead(canvas, px(158), px(62), 1, 0, 40 * s, c, headW)
+    drawFilledArrowhead(canvas, px(158), px(62), 1, 0, 40 * k, c, headW)
     return
   }
 
@@ -282,11 +285,11 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
     canvas.drawLine({ x1: px(142), y1: px(158), x2: px(142), y2: px(62), color: c })
     canvas.drawCircle({ center_x: px(142), center_y: px(62), radius: elbowR, color: c })
     canvas.drawLine({ x1: px(142), y1: px(62), x2: px(60), y2: px(62), color: c })
-    drawFilledArrowhead(canvas, px(22), px(62), -1, 0, 40 * s, c, headW)
+    drawFilledArrowhead(canvas, px(22), px(62), -1, 0, 40 * k, c, headW)
     return
   }
 
   canvas.setPaint({ color: c, line_width: lw })
   canvas.drawLine({ x1: px(90), y1: px(160), x2: px(90), y2: px(56), color: c })
-  drawFilledArrowhead(canvas, px(90), px(18), 0, -1, 42 * s, c, headW)
+  drawFilledArrowhead(canvas, px(90), px(18), 0, -1, 42 * k, c, headW)
 }
