@@ -11,15 +11,22 @@ export function parseDistMeters(str) {
   return val
 }
 
-export function getUrgencyTheme(active, maneuver, meters) {
+export function getUrgencyTheme(active, maneuver, meters, thresholds) {
   if (!active) {
     return { tier: 'idle', ring: 0x202226, arrow: 0x8ab4f8, distColor: 0xffffff }
   }
   const isArrive = String(maneuver || '').toLowerCase().includes('arrive')
-  if (isArrive || (meters !== null && meters <= 60)) {
+  let imminentMax = 60
+  let soonMax = 200
+  if (Array.isArray(thresholds) && thresholds.length > 0) {
+    const sorted = thresholds.slice().sort((a, b) => b - a)
+    soonMax = sorted[0]
+    imminentMax = sorted.length >= 2 ? sorted[sorted.length - 2] : sorted[0]
+  }
+  if (isArrive || (meters !== null && meters <= imminentMax)) {
     return { tier: 'imminent', ring: 0xea4335, arrow: 0xffffff, distColor: 0xfef08a }
   }
-  if (meters !== null && meters <= 200) {
+  if (meters !== null && meters <= soonMax) {
     return { tier: 'soon', ring: 0xf9ab00, arrow: 0xffffff, distColor: 0xffffff }
   }
   return { tier: 'far', ring: 0x0f9d58, arrow: 0xffffff, distColor: 0xffffff }
@@ -427,7 +434,7 @@ export function renderNavHud(hmUI, hud, state, topMetaStr) {
   const active = Boolean(live && live.active)
   const maneuver = (live && live.maneuver) || 'straight'
   const meters = active ? parseDistMeters(live.distNext) : null
-  const theme = getUrgencyTheme(active, maneuver, meters)
+  const theme = getUrgencyTheme(active, maneuver, meters, live && live.alertThresholds)
 
   setProp('iconSrc', hud.heroIcon, hmUI.prop.SRC, getManeuverIconSrc(active, maneuver))
   setProp('shieldCol', hud.heroShield, hmUI.prop.COLOR, theme.ring)
@@ -440,7 +447,7 @@ export function renderNavHud(hmUI, hud, state, topMetaStr) {
     setProp('distText', hud.distText, hmUI.prop.TEXT, 'WearMap')
     setProp('subText', hud.actionSubText, hmUI.prop.TEXT, state.bridgeConnected ? 'Sẵn sàng' : 'Chờ Bridge')
     setProp('streetSize', hud.streetText, hmUI.prop.TEXT_SIZE, 26)
-    setProp('streetText', hud.streetText, hmUI.prop.TEXT, 'Mở Google Maps trên ĐT và bấm Bắt đầu')
+    setProp('streetText', hud.streetText, hmUI.prop.TEXT, 'Mở WristNav hoặc Google Maps trên ĐT')
     setProp('etaCol', hud.etaText, hmUI.prop.COLOR, state.bridgeConnected ? 0x34a853 : 0x9aa0a6)
     setProp('etaText', hud.etaText, hmUI.prop.TEXT, state.bridgeConnected ? 'Đã nối' : 'Offline')
     setProp('arrText', hud.arrivalText, hmUI.prop.TEXT, 'Bridge')
@@ -485,7 +492,8 @@ export function renderNavHud(hmUI, hud, state, topMetaStr) {
 
   setProp('etaCol', hud.etaText, hmUI.prop.COLOR, 0x34a853)
   setProp('etaText', hud.etaText, hmUI.prop.TEXT, live.eta || 'Đang đi')
-  setProp('arrText', hud.arrivalText, hmUI.prop.TEXT, live.arrival ? `Đến ${live.arrival}` : 'Google Maps')
+  const defaultSourceLabel = live.source === 'INTERNAL_OSM' ? 'WristNav OSM' : 'Google Maps'
+  setProp('arrText', hud.arrivalText, hmUI.prop.TEXT, live.arrival ? `Đến ${live.arrival}` : defaultSourceLabel)
 
   setProp('remText', hud.remDistText, hmUI.prop.TEXT, live.remDist || '-- km')
   const speedKmh = live && typeof live.speedKmh === 'number' ? live.speedKmh : 0

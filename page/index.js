@@ -23,7 +23,8 @@ Page(
       vibLocalOverride: null,
       brightActive: false,
       turnMaxMeters: 500,
-      nearBuzzed: false,
+      triggeredThresholds: {},
+      lastOttAlertId: '',
       lastCueSig: '',
       clockTimer: null,
       hapticTimer: null
@@ -229,6 +230,36 @@ Page(
         .catch(() => {})
     },
 
+    buzzOttAlert(isCall) {
+      if (!this.isVibActive() || !this.vibrator) return
+      this.clearHapticTimer()
+      if (isCall) {
+        this.pulseOnce(VIBRATOR_SCENE_SHORT_STRONG)
+        this.state.hapticTimer = setTimeout(() => {
+          this.pulseOnce(VIBRATOR_SCENE_SHORT_STRONG)
+          this.state.hapticTimer = setTimeout(() => {
+            this.state.hapticTimer = null
+            this.pulseOnce(VIBRATOR_SCENE_SHORT_STRONG)
+          }, 300)
+        }, 300)
+      } else {
+        this.pulseOnce(VIBRATOR_SCENE_SHORT_MIDDLE)
+      }
+    },
+
+    normalizeThresholds(raw) {
+      if (!Array.isArray(raw) || !raw.length) return [200, 50, 20]
+      const out = []
+      for (let i = 0; i < raw.length; i++) {
+        const n = Number(raw[i])
+        if (!isNaN(n) && n >= 10 && n <= 5000 && out.indexOf(n) === -1) {
+          out.push(n)
+        }
+      }
+      out.sort((a, b) => b - a)
+      return out.length ? out : [200, 50, 20]
+    },
+
     applyState(payload) {
       if (typeof payload.bridgeConnected === 'boolean') {
         this.state.bridgeConnected = payload.bridgeConnected
@@ -238,29 +269,58 @@ Page(
       }
       this.state.live = payload
 
+      const ott = payload.ottAlert
+      if (ott && ott.id && ott.id !== this.state.lastOttAlertId) {
+        this.state.lastOttAlertId = ott.id
+        const prefix = ott.isCall ? 'Cuộc gọi ' : ''
+        hmUI.showToast({ text: `${prefix}${ott.app || 'Tin nhắn'}: ${ott.sender || ''}` })
+        this.buzzOttAlert(Boolean(ott.isCall))
+      }
+
       const active = Boolean(payload.active)
       this.applyBrightPolicy(active)
 
       if (active) {
-        const meters = parseDistMeters(payload.distNext)
+        const thresholds = this.normalizeThresholds(payload.alertThresholds)
+        const meters =
+          typeof payload.distNextMeters === 'number' && payload.distNextMeters > 0
+            ? payload.distNextMeters
+            : parseDistMeters(payload.distNext)
         const maneuver = payload.maneuver || 'straight'
         const cueSig = `${maneuver}|${payload.street || ''}`
         if (cueSig !== this.state.lastCueSig) {
-          this.state.turnMaxMeters = Math.max(200, Math.min(1000, meters || 500))
-          this.state.nearBuzzed = false
+          const maxThresh = thresholds[0] || 200
+          this.state.turnMaxMeters = Math.max(maxThresh, Math.min(1000, meters || 500))
+          this.state.triggeredThresholds = {}
           if (this.state.lastCueSig) {
             this.buzzPattern(maneuver, false)
           }
           this.state.lastCueSig = cueSig
         }
-        if (meters !== null && meters > 0 && meters <= 80 && !this.state.nearBuzzed) {
-          this.state.nearBuzzed = true
-          this.buzzPattern(maneuver, true)
+        if (meters !== null && meters > 0) {
+          // Iterate smallest -> largest threshold so the most urgent newly crossed threshold wins
+          const closestThresh = thresholds[thresholds.length - 1]
+          for (let i = thresholds.length - 1; i >= 0; i--) {
+            const t = thresholds[i]
+            if (meters <= t && !this.state.triggeredThresholds[t]) {
+              for (let j = i; j >= 0; j--) {
+                this.state.triggeredThresholds[thresholds[j]] = true
+              }
+              if (t === closestThresh || t <= 30) {
+                this.buzzPattern(maneuver, true)
+              } else if (t <= 80) {
+                this.buzzPattern(maneuver, false)
+              } else if (this.isVibActive() && this.vibrator) {
+                this.pulseOnce(VIBRATOR_SCENE_SHORT_LIGHT)
+              }
+              break
+            }
+          }
         }
       } else {
         this.clearHapticTimer()
         this.state.lastCueSig = ''
-        this.state.nearBuzzed = false
+        this.state.triggeredThresholds = {}
       }
 
       this.renderHud()

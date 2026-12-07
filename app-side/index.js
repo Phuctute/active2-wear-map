@@ -54,17 +54,26 @@ AppSideService(
     },
 
     buildPayload(data) {
+      const vibPref = this.isVibEnabled()
+      const thresholds =
+        data && Array.isArray(data.alertThresholds) && data.alertThresholds.length
+          ? data.alertThresholds
+          : [200, 50, 20]
       return {
         active: Boolean(data && data.active),
+        source: (data && data.source) || '',
         distNext: (data && data.distNext) || '',
+        distNextMeters: data && typeof data.distNextMeters === 'number' ? data.distNextMeters : null,
         street: (data && data.street) || '',
         maneuver: (data && data.maneuver) || 'straight',
         eta: (data && data.eta) || '',
         remDist: (data && data.remDist) || '',
         arrival: (data && data.arrival) || '',
         speedKmh: Math.round(((data && data.speed) || 0) * 3.6),
+        alertThresholds: thresholds,
+        ottAlert: data && data.ottAlert && data.ottAlert.id ? data.ottAlert : null,
         bridgeConnected: this.state.bridgeConnected === true,
-        vibEnabled: this.isVibEnabled()
+        vibEnabled: data && typeof data.vibEnabled === 'boolean' ? data.vibEnabled && vibPref : vibPref
       }
     },
 
@@ -75,8 +84,11 @@ AppSideService(
       const nextSpd = next.speedKmh || 0
       const spdChanged =
         Math.abs(nextSpd - prevSpd) >= 2 || (prevSpd === 0) !== (nextSpd === 0)
+      const prevOttId = prev.ottAlert ? prev.ottAlert.id : ''
+      const nextOttId = next.ottAlert ? next.ottAlert.id : ''
       return (
         next.active !== prev.active ||
+        next.source !== prev.source ||
         next.distNext !== prev.distNext ||
         next.street !== prev.street ||
         next.maneuver !== prev.maneuver ||
@@ -85,6 +97,8 @@ AppSideService(
         next.arrival !== prev.arrival ||
         next.bridgeConnected !== prev.bridgeConnected ||
         next.vibEnabled !== prev.vibEnabled ||
+        prevOttId !== nextOttId ||
+        JSON.stringify(next.alertThresholds) !== JSON.stringify(prev.alertThresholds) ||
         spdChanged
       )
     },
@@ -103,7 +117,7 @@ AppSideService(
 
         if (this.state.bridgeConnected !== true) {
           this.state.bridgeConnected = true
-          this.settings.setItem('bridge_status', 'Đã kết nối WearMap Nav Bridge (60 FPS)')
+          this.settings.setItem('bridge_status', 'Đã kết nối WristNav / WearMap Bridge (127.0.0.1:18421)')
         }
 
         const payload = this.buildPayload(data)
@@ -119,7 +133,7 @@ AppSideService(
           this.state.bridgeConnected = false
           this.settings.setItem(
             'bridge_status',
-            'Chưa thấy WearMap Nav Bridge (127.0.0.1:18421). Mở app WearMap trên Android.'
+            'Chưa thấy WristNav / WearMap Bridge (127.0.0.1:18421). Mở app WristNav trên Android.'
           )
           const offlinePayload = this.buildPayload(null)
           this.state.lastPushed = offlinePayload

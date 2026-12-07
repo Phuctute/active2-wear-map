@@ -5,8 +5,8 @@
     "appName": "WearMap",
     "appType": "app",
     "version": {
-      "code": 26,
-      "name": "6.4.0"
+      "code": 27,
+      "name": "6.5.0"
     },
     "icon": "icon.png",
     "vender": "active2-dev",
