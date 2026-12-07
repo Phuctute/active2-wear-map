@@ -324,3 +324,170 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme, bgColor = 0
   canvas.drawLine({ x1: px(90), y1: px(160), x2: px(90), y2: px(56), color: c })
   drawFilledArrowhead(canvas, px(90), px(18), 0, -1, 42 * k, c, headW)
 }
+
+export function createNavHud(hmUI, { onTopTap, onBodyTap, initialTop = '--:--', idleSub = 'Chạm đồng bộ' }) {
+  const cache = {}
+  const setProp = (id, w, prop, val) => {
+    const key = `${id}|${prop}`
+    if (cache[key] !== val) {
+      cache[key] = val
+      w.setProperty(prop, val)
+    }
+  }
+
+  const bgRect = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 0, y: 0, w: 466, h: 466, color: 0x000000
+  })
+  const statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 158, y: 32, w: 8, h: 8, radius: 4, color: 0x5f6368
+  })
+  const topMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 170, y: 24, w: 124, h: 24, color: 0x9aa0a6, text_size: 20,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: initialTop
+  })
+  const heroShield = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 44, y: 68, w: 148, h: 148, radius: 74, color: 0x202226
+  })
+  const heroIcon = hmUI.createWidget(hmUI.widget.IMG, {
+    x: 56, y: 80, w: 124, h: 124, src: 'nav_idle.png'
+  })
+  const distText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 198, y: 82, w: 190, h: 78, color: 0xffffff, text_size: 58,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'WearMap'
+  })
+  const actionSubText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 198, y: 162, w: 208, h: 40, color: 0xe8eaed, text_size: 28,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'Chờ lộ trình'
+  })
+  const streetCard = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 28, y: 222, w: 410, h: 84, radius: 26, color: 0x1e2024
+  })
+  const streetText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 42, y: 225, w: 382, h: 78, color: 0xffffff, text_size: 32,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V,
+    text_style: hmUI.text_style.WRAP, text: 'Mở Google Maps trên ĐT và bấm Bắt đầu'
+  })
+  hmUI.createWidget(hmUI.widget.FILL_RECT, {
+    x: 232, y: 324, w: 2, h: 70, color: 0x26292e
+  })
+  const etaText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 68, y: 316, w: 158, h: 50, color: 0x34a853, text_size: 40,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: '-- min'
+  })
+  const arrivalText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 92, y: 368, w: 134, h: 28, color: 0x9aa0a6, text_size: 22,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: 'Bridge'
+  })
+  const remDistText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 240, y: 316, w: 158, h: 50, color: 0x8ab4f8, text_size: 40,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: '-- km'
+  })
+  const speedText = hmUI.createWidget(hmUI.widget.TEXT, {
+    x: 240, y: 368, w: 134, h: 28, color: 0x9aa0a6, text_size: 22,
+    align_h: hmUI.align.CENTER_H, align_v: hmUI.align.CENTER_V, text: idleSub
+  })
+  const arcTrack = hmUI.createWidget(hmUI.widget.ARC, {
+    x: 2, y: 2, w: 462, h: 462, radius: 231,
+    start_angle: -90, end_angle: 270, line_width: 6, color: 0x202327
+  })
+  const arcFill = hmUI.createWidget(hmUI.widget.ARC, {
+    x: 2, y: 2, w: 462, h: 462, radius: 231,
+    start_angle: -90, end_angle: -45, line_width: 6, color: 0x0f9d58
+  })
+  arcFill.setProperty(hmUI.prop.VISIBLE, false)
+
+  if (onTopTap) {
+    statusDot.addEventListener(hmUI.event.CLICK_UP, onTopTap)
+    topMetaText.addEventListener(hmUI.event.CLICK_UP, onTopTap)
+  }
+  if (onBodyTap) {
+    const bodyWidgets = [
+      bgRect, heroShield, heroIcon, distText, actionSubText,
+      streetCard, streetText, etaText, arrivalText, remDistText, speedText
+    ]
+    if (!onTopTap) bodyWidgets.push(statusDot, topMetaText)
+    for (let i = 0; i < bodyWidgets.length; i++) {
+      bodyWidgets[i].addEventListener(hmUI.event.CLICK_UP, onBodyTap)
+    }
+  }
+
+  return {
+    setProp,
+    idleSub,
+    statusDot, topMetaText, heroShield, heroIcon, distText, actionSubText,
+    streetText, etaText, arrivalText, remDistText, speedText, arcTrack, arcFill
+  }
+}
+
+export function renderNavHud(hmUI, hud, state, topMetaStr) {
+  const { setProp, idleSub } = hud
+  setProp('topMeta', hud.topMetaText, hmUI.prop.TEXT, topMetaStr)
+
+  const live = state.live
+  const active = Boolean(live && live.active)
+  const maneuver = (live && live.maneuver) || 'straight'
+  const meters = active ? parseDistMeters(live.distNext) : null
+  const theme = getUrgencyTheme(active, maneuver, meters)
+
+  setProp('iconSrc', hud.heroIcon, hmUI.prop.SRC, getManeuverIconSrc(active, maneuver))
+  setProp('shieldCol', hud.heroShield, hmUI.prop.COLOR, theme.ring)
+
+  if (!active) {
+    setProp('arcVis', hud.arcFill, hmUI.prop.VISIBLE, false)
+    setProp('dotCol', hud.statusDot, hmUI.prop.COLOR, state.bridgeConnected ? 0x34a853 : 0x5f6368)
+    setProp('distSize', hud.distText, hmUI.prop.TEXT_SIZE, 40)
+    setProp('distCol', hud.distText, hmUI.prop.COLOR, 0xffffff)
+    setProp('distText', hud.distText, hmUI.prop.TEXT, 'WearMap')
+    setProp('subText', hud.actionSubText, hmUI.prop.TEXT, state.bridgeConnected ? 'Sẵn sàng' : 'Chờ Bridge')
+    setProp('streetSize', hud.streetText, hmUI.prop.TEXT_SIZE, 26)
+    setProp('streetText', hud.streetText, hmUI.prop.TEXT, 'Mở Google Maps trên ĐT và bấm Bắt đầu')
+    setProp('etaCol', hud.etaText, hmUI.prop.COLOR, state.bridgeConnected ? 0x34a853 : 0x9aa0a6)
+    setProp('etaText', hud.etaText, hmUI.prop.TEXT, state.bridgeConnected ? 'Đã nối' : 'Offline')
+    setProp('arrText', hud.arrivalText, hmUI.prop.TEXT, 'Bridge')
+    setProp('remText', hud.remDistText, hmUI.prop.TEXT, '-- km')
+    setProp('spdText', hud.speedText, hmUI.prop.TEXT, idleSub)
+    return
+  }
+
+  const isArrive = String(maneuver).toLowerCase().includes('arrive')
+  const progress = isArrive
+    ? 1
+    : meters !== null
+    ? Math.max(0.06, Math.min(1, 1 - meters / Math.max(200, state.turnMaxMeters)))
+    : 0.15
+  // Quantize progress ring to 8-degree steps to minimize full-screen ARC repaints
+  const arcEnd = -90 + Math.round((progress * 360) / 8) * 8
+  setProp('arcVis', hud.arcFill, hmUI.prop.VISIBLE, true)
+  setProp('arcEnd', hud.arcFill, hmUI.prop.END_ANGLE, arcEnd)
+  setProp('arcCol', hud.arcFill, hmUI.prop.COLOR, theme.ring)
+
+  const actionLabel = maneuverFallbackLabel(maneuver)
+  const hasDist = Boolean(live.distNext)
+  const primaryVal = hasDist ? live.distNext : actionLabel
+  const actionSubVal = hasDist ? actionLabel : 'Tiếp tục'
+
+  const rawStreet = (live.street || '').trim()
+  const streetVal =
+    !rawStreet ||
+    rawStreet.toLowerCase() === primaryVal.toLowerCase() ||
+    rawStreet.toLowerCase() === actionSubVal.toLowerCase()
+      ? 'Theo tuyến đường Google Maps'
+      : rawStreet
+
+  setProp('dotCol', hud.statusDot, hmUI.prop.COLOR, theme.ring)
+  const distSz = !hasDist ? 44 : primaryVal.length <= 4 ? 66 : primaryVal.length <= 6 ? 58 : 44
+  setProp('distSize', hud.distText, hmUI.prop.TEXT_SIZE, distSz)
+  setProp('distCol', hud.distText, hmUI.prop.COLOR, theme.distColor)
+  setProp('distText', hud.distText, hmUI.prop.TEXT, primaryVal)
+  setProp('subText', hud.actionSubText, hmUI.prop.TEXT, actionSubVal)
+  setProp('streetSize', hud.streetText, hmUI.prop.TEXT_SIZE, streetVal.length > 22 ? 27 : 32)
+  setProp('streetText', hud.streetText, hmUI.prop.TEXT, streetVal)
+
+  setProp('etaCol', hud.etaText, hmUI.prop.COLOR, 0x34a853)
+  setProp('etaText', hud.etaText, hmUI.prop.TEXT, live.eta || 'Đang đi')
+  setProp('arrText', hud.arrivalText, hmUI.prop.TEXT, live.arrival ? `Đến ${live.arrival}` : 'Google Maps')
+
+  setProp('remText', hud.remDistText, hmUI.prop.TEXT, live.remDist || '-- km')
+  const speedKmh = live && typeof live.speedKmh === 'number' ? live.speedKmh : 0
+  setProp('spdText', hud.speedText, hmUI.prop.TEXT, speedKmh >= 2 ? `${speedKmh} km/h` : 'Đang dẫn')
+}
