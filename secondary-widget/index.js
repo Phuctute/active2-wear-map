@@ -47,7 +47,7 @@ SecondaryWidget(
         start_angle: -90,
         end_angle: 270,
         line_width: 8,
-        color: 0x111827
+        color: 0x1a2436
       })
 
       this.arcFill = hmUI.createWidget(hmUI.widget.ARC, {
@@ -64,7 +64,7 @@ SecondaryWidget(
       this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
 
       this.statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 192,
+        x: 180,
         y: 26,
         w: 8,
         h: 8,
@@ -73,13 +73,13 @@ SecondaryWidget(
       })
 
       this.clockText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 206,
+        x: 190,
         y: 18,
-        w: 88,
+        w: 86,
         h: 24,
         color: 0x94a3b8,
         text_size: 19,
-        align_h: hmUI.align.LEFT,
+        align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: this.getClockStr()
       })
@@ -304,10 +304,19 @@ SecondaryWidget(
         this.arcFill.setProperty(hmUI.prop.COLOR, theme.ring)
       }
 
+      const primaryVal = live.distNext || maneuverFallbackLabel(maneuver)
+      const rawStreet = (live.street || '').trim()
+      const streetVal =
+        !rawStreet || rawStreet.toLowerCase() === primaryVal.toLowerCase()
+          ? live.distNext
+            ? 'Theo tuyến đường Google Maps'
+            : 'Chuẩn bị chuyển hướng'
+          : rawStreet
+
       this.statusDot.setProperty(hmUI.prop.COLOR, theme.ring)
       this.distText.setProperty(hmUI.prop.COLOR, theme.distColor)
-      this.distText.setProperty(hmUI.prop.TEXT, live.distNext || maneuverFallbackLabel(maneuver))
-      this.streetText.setProperty(hmUI.prop.TEXT, live.street || maneuverFallbackLabel(maneuver))
+      this.distText.setProperty(hmUI.prop.TEXT, primaryVal)
+      this.streetText.setProperty(hmUI.prop.TEXT, streetVal)
 
       const topRow = [live.eta, live.arrival].filter(Boolean).join(' · ')
       this.etaText.setProperty(hmUI.prop.COLOR, 0x22c55e)

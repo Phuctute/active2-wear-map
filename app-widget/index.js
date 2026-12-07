@@ -195,9 +195,18 @@ AppWidget(
         return
       }
 
+      const primaryVal = live.distNext || maneuverFallbackLabel(maneuver)
+      const rawStreet = (live.street || '').trim()
+      const streetVal =
+        !rawStreet || rawStreet.toLowerCase() === primaryVal.toLowerCase()
+          ? live.distNext
+            ? 'Theo tuyến đường'
+            : 'Chuẩn bị chuyển hướng'
+          : rawStreet
+
       this.distText.setProperty(hmUI.prop.COLOR, theme.distColor)
-      this.distText.setProperty(hmUI.prop.TEXT, live.distNext || maneuverFallbackLabel(maneuver))
-      this.streetText.setProperty(hmUI.prop.TEXT, live.street || maneuverFallbackLabel(maneuver))
+      this.distText.setProperty(hmUI.prop.TEXT, primaryVal)
+      this.streetText.setProperty(hmUI.prop.TEXT, streetVal)
       const etaLine = [live.eta, live.remDist, live.arrival].filter(Boolean).join(' · ')
       this.etaText.setProperty(hmUI.prop.COLOR, 0x22c55e)
       this.etaText.setProperty(hmUI.prop.TEXT, etaLine || 'Đang dẫn đường')

@@ -60,7 +60,7 @@ export function maneuverFallbackLabel(maneuver) {
   return labels[m] || 'Đi thẳng'
 }
 
-export function drawFilledArrowhead(canvas, tipX, tipY, dirX, dirY, size, color, strokeW = 4) {
+export function drawFilledArrowhead(canvas, tipX, tipY, dirX, dirY, size, color, strokeW = 7) {
   const bx = tipX - dirX * size
   const by = tipY - dirY * size
   const halfW = size * 0.78
@@ -69,8 +69,15 @@ export function drawFilledArrowhead(canvas, tipX, tipY, dirX, dirY, size, color,
   const rx = bx + dirY * halfW
   const ry = by - dirX * halfW
   canvas.setPaint({ color, line_width: strokeW })
-  for (let i = 0; i <= 4; i++) {
-    const t = i / 4
+  canvas.drawLine({
+    x1: Math.round(lx),
+    y1: Math.round(ly),
+    x2: Math.round(rx),
+    y2: Math.round(ry),
+    color
+  })
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8
     canvas.drawLine({
       x1: Math.round(lx + (rx - lx) * t),
       y1: Math.round(ly + (ry - ly) * t),
@@ -87,7 +94,7 @@ export function drawTurnArrow(canvas, size, active, maneuver, theme) {
   const lw = Math.max(5, Math.round(12 * s))
   const ghostLw = Math.max(4, Math.round(9 * s))
   const elbowR = Math.max(2, Math.round(6 * s))
-  const headW = Math.max(2, Math.round(4 * s))
+  const headW = Math.max(4, Math.round(7 * s))
   const ghost = 0x64748b
 
   canvas.clear({ x: 0, y: 0, w: size, h: size })
