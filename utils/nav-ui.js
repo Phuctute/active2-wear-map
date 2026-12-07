@@ -13,16 +13,47 @@ export function parseDistMeters(str) {
 
 export function getUrgencyTheme(active, maneuver, meters) {
   if (!active) {
-    return { tier: 'idle', ring: 0x1e293b, arrow: 0x3b82f6, distColor: 0xffffff }
+    return { tier: 'idle', ring: 0x202226, arrow: 0x8ab4f8, distColor: 0xffffff }
   }
   const isArrive = String(maneuver || '').toLowerCase().includes('arrive')
   if (isArrive || (meters !== null && meters <= 60)) {
-    return { tier: 'imminent', ring: 0xef4444, arrow: 0xffffff, distColor: 0xfbbf24 }
+    return { tier: 'imminent', ring: 0xea4335, arrow: 0xffffff, distColor: 0xfef08a }
   }
   if (meters !== null && meters <= 200) {
-    return { tier: 'soon', ring: 0xf59e0b, arrow: 0xffffff, distColor: 0xffffff }
+    return { tier: 'soon', ring: 0xf9ab00, arrow: 0xffffff, distColor: 0xffffff }
   }
-  return { tier: 'far', ring: 0x10b981, arrow: 0xffffff, distColor: 0xffffff }
+  return { tier: 'far', ring: 0x0f9d58, arrow: 0xffffff, distColor: 0xffffff }
+}
+
+export function getManeuverIconSrc(active, maneuver) {
+  if (!active) return 'nav_idle.png'
+  const m = String(maneuver || 'straight').toLowerCase().replace(/\s+/g, '_')
+  const known = {
+    straight: 'nav_straight.png',
+    left: 'nav_left.png',
+    right: 'nav_right.png',
+    slight_left: 'nav_slight_left.png',
+    slight_right: 'nav_slight_right.png',
+    sharp_left: 'nav_sharp_left.png',
+    sharp_right: 'nav_sharp_right.png',
+    uturn_left: 'nav_uturn_left.png',
+    uturn: 'nav_uturn_left.png',
+    uturn_right: 'nav_uturn_right.png',
+    fork_left: 'nav_fork_left.png',
+    fork_right: 'nav_fork_right.png',
+    merge_left: 'nav_merge_left.png',
+    merge_right: 'nav_merge_right.png',
+    merge: 'nav_merge.png',
+    roundabout_1: 'nav_roundabout_1.png',
+    roundabout_2: 'nav_roundabout_2.png',
+    roundabout_3: 'nav_roundabout_3.png',
+    roundabout_4: 'nav_roundabout_4.png',
+    roundabout: 'nav_roundabout_2.png',
+    arrive_left: 'nav_arrive_left.png',
+    arrive_right: 'nav_arrive_right.png',
+    arrive: 'nav_arrive.png'
+  }
+  return known[m] || 'nav_straight.png'
 }
 
 export function getRoundaboutExit(maneuver) {

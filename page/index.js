@@ -13,8 +13,7 @@ import { onGesture, offGesture, GESTURE_RIGHT } from '@zos/interaction'
 import {
   parseDistMeters,
   getUrgencyTheme,
-  drawTurnArrow,
-  getRoundaboutExit,
+  getManeuverIconSrc,
   maneuverFallbackLabel
 } from '../utils/nav-ui'
 
@@ -32,6 +31,7 @@ Page(
       turnMaxMeters: 500,
       nearBuzzed: false,
       lastArrowKey: '',
+      lastShieldColor: -1,
       lastCueSig: '',
       lastArcEnd: -999,
       lastArcColor: -1,
@@ -71,55 +71,53 @@ Page(
         color: 0x000000
       })
 
-      // Top Header (y: 28..54): tap to toggle wrist vibration
+      // Top Header (y: 26..50): tap to toggle wrist vibration
       this.statusDot = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 156,
-        y: 36,
-        w: 10,
-        h: 10,
-        radius: 5,
-        color: 0x475569
+        x: 158,
+        y: 34,
+        w: 8,
+        h: 8,
+        radius: 4,
+        color: 0x5f6368
       })
 
       this.topMetaText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 171,
-        y: 28,
-        w: 122,
-        h: 26,
-        color: 0xcbd5e1,
-        text_size: 22,
+        x: 170,
+        y: 26,
+        w: 124,
+        h: 24,
+        color: 0x9aa0a6,
+        text_size: 20,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: this.getTopMetaStr()
       })
 
-      // Zone 1 — Circular Maneuver Shield (138x138 hugging left bezel) + Large Distance & Action
-      this.heroCanvas = hmUI.createWidget(hmUI.widget.CANVAS, {
-        x: 48,
+      // Zone 1 — Wear OS Circular Maneuver Shield (132x132 FILL_RECT + 96x96 anti-aliased PNG sprite)
+      this.heroShield = hmUI.createWidget(hmUI.widget.FILL_RECT, {
+        x: 50,
         y: 74,
-        w: 138,
-        h: 138
+        w: 132,
+        h: 132,
+        radius: 66,
+        color: 0x202226
       })
-      drawTurnArrow(this.heroCanvas, 138, false, 'straight', getUrgencyTheme(false, 'straight', null), 0x000000, 0x162030)
-      this.state.lastArrowKey = '0|straight|idle'
 
-      this.roundaboutExitText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 93,
-        y: 118,
-        w: 48,
-        h: 44,
-        color: 0xffffff,
-        text_size: 32,
-        align_h: hmUI.align.CENTER_H,
-        align_v: hmUI.align.CENTER_V,
-        text: ''
+      this.heroIcon = hmUI.createWidget(hmUI.widget.IMG, {
+        x: 68,
+        y: 92,
+        w: 96,
+        h: 96,
+        src: 'nav_idle.png'
       })
+      this.state.lastArrowKey = 'nav_idle.png'
+      this.state.lastShieldColor = 0x202226
 
       this.distText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 198,
-        y: 88,
-        w: 188,
-        h: 78,
+        x: 192,
+        y: 84,
+        w: 196,
+        h: 80,
         color: 0xffffff,
         text_size: 60,
         align_h: hmUI.align.CENTER_H,
@@ -128,30 +126,30 @@ Page(
       })
 
       this.actionSubText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 198,
-        y: 168,
-        w: 208,
-        h: 42,
-        color: 0xcbd5e1,
+        x: 192,
+        y: 166,
+        w: 214,
+        h: 40,
+        color: 0xe8eaed,
         text_size: 28,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: 'Chờ lộ trình'
       })
 
-      // Zone 2 — Rounded Equator Street Pill Card (widest band of 466x466 circle)
+      // Zone 2 — Material Dark Equator Street Pill (neutral charcoal, zero blue tint)
       this.streetCard = hmUI.createWidget(hmUI.widget.FILL_RECT, {
-        x: 32,
-        y: 224,
-        w: 402,
-        h: 82,
-        radius: 22,
-        color: 0x0f172a
+        x: 28,
+        y: 222,
+        w: 410,
+        h: 84,
+        radius: 26,
+        color: 0x1e2024
       })
 
       this.streetText = hmUI.createWidget(hmUI.widget.TEXT, {
         x: 42,
-        y: 226,
+        y: 225,
         w: 382,
         h: 78,
         color: 0xffffff,
@@ -162,13 +160,13 @@ Page(
         text: 'Mở Google Maps trên ĐT và bấm Bắt đầu'
       })
 
-      // Zone 3 — Bold 2-Column Telemetry Deck tapered to bottom arc (y: 316..394)
+      // Zone 3 — Wear OS Telemetry Footer tapered to bottom curve
       hmUI.createWidget(hmUI.widget.FILL_RECT, {
         x: 232,
-        y: 322,
+        y: 324,
         w: 2,
-        h: 72,
-        color: 0x1e293b
+        h: 70,
+        color: 0x26292e
       })
 
       // Left column: ETA + Arrival
@@ -177,7 +175,7 @@ Page(
         y: 316,
         w: 158,
         h: 50,
-        color: 0x22c55e,
+        color: 0x34a853,
         text_size: 40,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
@@ -185,11 +183,11 @@ Page(
       })
 
       this.arrivalText = hmUI.createWidget(hmUI.widget.TEXT, {
-        x: 94,
-        y: 366,
-        w: 132,
+        x: 92,
+        y: 368,
+        w: 134,
         h: 28,
-        color: 0xcbd5e1,
+        color: 0x9aa0a6,
         text_size: 22,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
@@ -202,7 +200,7 @@ Page(
         y: 316,
         w: 158,
         h: 50,
-        color: 0x38bdf8,
+        color: 0x8ab4f8,
         text_size: 40,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
@@ -211,17 +209,17 @@ Page(
 
       this.speedText = hmUI.createWidget(hmUI.widget.TEXT, {
         x: 240,
-        y: 366,
-        w: 132,
+        y: 368,
+        w: 134,
         h: 28,
-        color: 0xcbd5e1,
+        color: 0x9aa0a6,
         text_size: 22,
         align_h: hmUI.align.CENTER_H,
         align_v: hmUI.align.CENTER_V,
         text: 'Chạm đồng bộ'
       })
 
-      // Outer 360 bezel progress ring (rendered last on perimeter; inner edge r = 219px)
+      // Outer 360 sleek progress ring (inner edge r = 223px)
       this.arcTrack = hmUI.createWidget(hmUI.widget.ARC, {
         x: 2,
         y: 2,
@@ -230,8 +228,8 @@ Page(
         radius: 231,
         start_angle: -90,
         end_angle: 270,
-        line_width: 12,
-        color: 0x162030
+        line_width: 8,
+        color: 0x202327
       })
 
       this.arcFill = hmUI.createWidget(hmUI.widget.ARC, {
@@ -242,8 +240,8 @@ Page(
         radius: 231,
         start_angle: -90,
         end_angle: -45,
-        line_width: 12,
-        color: 0x10b981
+        line_width: 8,
+        color: 0x0f9d58
       })
       this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
 
@@ -253,8 +251,8 @@ Page(
 
       const onSyncTap = () => this.syncFromPhone(true)
       this.bgRect.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.heroCanvas.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
-      this.roundaboutExitText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.heroShield.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
+      this.heroIcon.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.distText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.actionSubText.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
       this.streetCard.addEventListener(hmUI.event.CLICK_UP, onSyncTap)
@@ -496,30 +494,32 @@ Page(
       const meters = active ? parseDistMeters(live.distNext) : null
       const theme = getUrgencyTheme(active, maneuver, meters)
 
-      const shieldColor = active ? theme.ring : 0x162030
-      const arrowKey = `${active ? 1 : 0}|${maneuver}|${theme.tier}|${shieldColor}`
-      if (arrowKey !== this.state.lastArrowKey) {
-        this.state.lastArrowKey = arrowKey
-        drawTurnArrow(this.heroCanvas, 138, active, maneuver, theme, 0x000000, shieldColor)
+      const iconSrc = getManeuverIconSrc(active, maneuver)
+      if (iconSrc !== this.state.lastArrowKey) {
+        this.state.lastArrowKey = iconSrc
+        this.heroIcon.setProperty(hmUI.prop.SRC, iconSrc)
       }
-      this.roundaboutExitText.setProperty(hmUI.prop.TEXT, active ? getRoundaboutExit(maneuver) : '')
+      if (theme.ring !== this.state.lastShieldColor) {
+        this.state.lastShieldColor = theme.ring
+        this.heroShield.setProperty(hmUI.prop.COLOR, theme.ring)
+      }
 
       if (!active) {
         if (this.state.lastArcEnd !== -1) {
           this.state.lastArcEnd = -1
           this.arcFill.setProperty(hmUI.prop.VISIBLE, false)
         }
-        this.statusDot.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x22c55e : 0x475569)
+        this.statusDot.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x34a853 : 0x5f6368)
         this.setDistSize(40)
         this.distText.setProperty(hmUI.prop.COLOR, 0xffffff)
         this.distText.setProperty(hmUI.prop.TEXT, 'WearMap')
         this.actionSubText.setProperty(hmUI.prop.TEXT, this.state.bridgeConnected ? 'Sẵn sàng' : 'Chờ Bridge')
         this.setStreetSize(26)
         this.streetText.setProperty(hmUI.prop.TEXT, 'Mở Google Maps trên ĐT và bấm Bắt đầu')
-        this.etaText.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x22c55e : 0x94a3b8)
+        this.etaText.setProperty(hmUI.prop.COLOR, this.state.bridgeConnected ? 0x34a853 : 0x9aa0a6)
         this.etaText.setProperty(hmUI.prop.TEXT, this.state.bridgeConnected ? 'Đã nối' : 'Offline')
         this.arrivalText.setProperty(hmUI.prop.TEXT, 'Bridge')
-        this.remDistText.setProperty(hmUI.prop.COLOR, 0x38bdf8)
+        this.remDistText.setProperty(hmUI.prop.COLOR, 0x8ab4f8)
         this.remDistText.setProperty(hmUI.prop.TEXT, '-- km')
         this.speedText.setProperty(hmUI.prop.TEXT, 'Chạm đồng bộ')
         return
@@ -572,11 +572,11 @@ Page(
       this.setStreetSize(streetVal.length > 22 ? 27 : 32)
       this.streetText.setProperty(hmUI.prop.TEXT, streetVal)
 
-      this.etaText.setProperty(hmUI.prop.COLOR, 0x22c55e)
+      this.etaText.setProperty(hmUI.prop.COLOR, 0x34a853)
       this.etaText.setProperty(hmUI.prop.TEXT, live.eta || 'Đang đi')
       this.arrivalText.setProperty(hmUI.prop.TEXT, live.arrival ? `Đến ${live.arrival}` : 'Google Maps')
 
-      this.remDistText.setProperty(hmUI.prop.COLOR, 0x38bdf8)
+      this.remDistText.setProperty(hmUI.prop.COLOR, 0x8ab4f8)
       this.remDistText.setProperty(hmUI.prop.TEXT, live.remDist || '-- km')
       const speedKmh = live && typeof live.speedKmh === 'number' ? live.speedKmh : 0
       this.speedText.setProperty(hmUI.prop.TEXT, speedKmh >= 2 ? `${speedKmh} km/h` : 'Đang dẫn')
