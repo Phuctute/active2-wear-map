@@ -17,9 +17,9 @@ import {
 const SCREEN_SIZE = 466
 const HALF = 233
 const FRAME_W = 464
-const FRAME_H = 416
+const FRAME_H = 368
 const FRAME_BASE_X = 1
-const FRAME_BASE_Y = 0
+const FRAME_BASE_Y = 16
 const FALLBACK_HALF = 128
 const MIN_ZOOM = 12
 const MAX_ZOOM = 18
@@ -28,7 +28,7 @@ const DEFAULT_LAT = 21.0285
 const DEFAULT_LON = 105.8542
 
 const BG_COLORS = {
-  dark: 0x1d2c44,
+  dark: 0x151c26,
   voyager: 0xe8ecf2,
   osm: 0x101820
 }
@@ -291,7 +291,7 @@ Page(
         this.state.centerLon = nextGeo.lon
 
         const now = Date.now()
-        if (now - this.state.drag.lastDrawAt >= 33) {
+        if (now - this.state.drag.lastDrawAt >= 50) {
           this.state.drag.lastDrawAt = now
           this.shiftActiveFrame()
           this.renderOverlay()
@@ -451,7 +451,7 @@ Page(
         w: 290,
         h: 86,
         radius: 43,
-        color: 0x12161e
+        color: 0x141820
       })
       this.bottomCardBorder = hmUI.createWidget(hmUI.widget.STROKE_RECT, {
         x: 88,
@@ -460,7 +460,7 @@ Page(
         h: 86,
         radius: 43,
         line_width: 2,
-        color: 0x2a3342
+        color: 0x1f2633
       })
 
       this.arrowCanvas = hmUI.createWidget(hmUI.widget.CANVAS, {
@@ -510,7 +510,7 @@ Page(
     },
 
     getAnchorY() {
-      return this.isHeadingUp() ? 244 : 208
+      return this.isHeadingUp() ? 240 : 208
     },
 
     getActiveMapBearing() {
@@ -830,17 +830,14 @@ Page(
     shiftSlot(slot) {
       const fm = this.state.frameMeta
       if (!fm.ready) return
-      if (fm.zoom !== this.state.zoom || (fm.style && fm.style !== this.state.style)) {
-        if (slot.vis) {
-          slot.w.setProperty(hmUI.prop.VISIBLE, false)
-          slot.vis = false
-        }
-        return
-      }
 
       if (!slot.vis) {
         slot.w.setProperty(hmUI.prop.VISIBLE, true)
         slot.vis = true
+      }
+
+      if (fm.zoom !== this.state.zoom || (fm.style && fm.style !== this.state.style)) {
+        return
       }
 
       const curAnchorY = this.getAnchorY()
@@ -871,7 +868,7 @@ Page(
       const now = Date.now()
 
       if (force && now - this.state.lastFrameReqAt < 120) return
-      if (!force && now - this.state.lastFrameReqAt < 900) return
+      if (!force && now - this.state.lastFrameReqAt < 1500) return
 
       let need = force || this.state.lastFrameReqAt === 0 || !frameMeta.ready
       if (!need) {
@@ -886,9 +883,9 @@ Page(
           const curPx = latLonToPixel(centerLat, centerLon, zoom)
           const refPx = latLonToPixel(this.state.lastFrameReqLat, this.state.lastFrameReqLon, zoom)
           const distSq = (curPx.x - refPx.x) * (curPx.x - refPx.x) + (curPx.y - refPx.y) * (curPx.y - refPx.y)
-          if (distSq >= 70 * 70) {
+          if (distSq >= 110 * 110) {
             need = true
-          } else if (rot === 1 && angularDiff(bearing, this.state.lastFrameReqBearing) >= 30 && now - this.state.lastFrameReqAt >= 4000) {
+          } else if (rot === 1 && angularDiff(bearing, this.state.lastFrameReqBearing) >= 45 && now - this.state.lastFrameReqAt >= 6000) {
             need = true
           }
         }
@@ -915,7 +912,7 @@ Page(
           b: Math.round(bearing || 0),
           s: style,
           rot,
-          ay,
+          ay: ay - FRAME_BASE_Y,
           reqId: this.state.lastReqId
         }
       }).catch(() => {})
@@ -986,8 +983,8 @@ Page(
     setBottomCardTheme(isNavigating) {
       if (this.state.lastNavActiveTheme === isNavigating) return
       this.state.lastNavActiveTheme = isNavigating
-      this.bottomCardBg.setProperty(hmUI.prop.COLOR, 0x12161e)
-      this.bottomCardBorder.setProperty(hmUI.prop.COLOR, isNavigating ? 0x3b82f6 : 0x2a3342)
+      this.bottomCardBg.setProperty(hmUI.prop.COLOR, 0x141820)
+      this.bottomCardBorder.setProperty(hmUI.prop.COLOR, 0x1f2633)
       this.bottomSecondary.setProperty(hmUI.prop.COLOR, isNavigating ? 0xe2e8f0 : 0x93c5fd)
     },
 
@@ -1018,7 +1015,8 @@ Page(
 
       if (liveNav && liveNav.active) {
         this.setBottomCardTheme(true)
-        this.setTopStatus(liveNav.eta || (nav ? formatEtaShort(nav.duration) : 'Đang đi'))
+        const navEta = nav && nav.duration && nav.duration <= 21600 ? formatEtaShort(nav.duration) : 'Đang đi'
+        this.setTopStatus(liveNav.eta || navEta)
         this.setArrowIfChanged(liveNav.maneuver || 'straight', '')
         this.bottomPrimary.setProperty(hmUI.prop.TEXT, liveNav.distNext || 'Đang đi')
         const cleanSt = cleanStreetLabel(liveNav.street)

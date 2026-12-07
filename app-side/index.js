@@ -8,7 +8,7 @@ const MAX_POLYLINE_POINTS = 140
 const MAX_STEPS = 40
 
 const GMAPS_DARK_STYLE = encodeURIComponent(
-  's.t:0|s.e:g|p.c:#ff1d2c44,s.t:81|s.e:g|p.c:#ff253650,s.t:0|s.e:l.t.f|p.c:#fff1f5f9,s.t:0|s.e:l.t.s|p.c:#ff111827,s.t:3|s.e:g|p.c:#ff33445c,s.t:3|s.e:g.s|p.c:#ff1a2638,s.t:33|s.e:g|p.c:#ff425775,s.t:49|s.e:g|p.c:#ff526b8c,s.t:6|s.e:g|p.c:#ff0e1e36,s.t:40|s.e:g|p.c:#ff154d42'
+  's.t:0|s.e:g|p.c:#ff151c26,s.t:81|s.e:g|p.c:#ff1d2633,s.t:0|s.e:l.t.f|p.c:#ffe2e8f0,s.t:0|s.e:l.t.s|p.c:#ff0f141c,s.t:3|s.e:g|p.c:#ff2f3b4d,s.t:3|s.e:g.s|p.c:#ff181e28,s.t:33|s.e:g|p.c:#ff3f4f66,s.t:49|s.e:g|p.c:#ff4f627d,s.t:6|s.e:g|p.c:#ff102238,s.t:40|s.e:g|p.c:#ff15443a'
 )
 
 const TILE_SERVERS = {
@@ -259,6 +259,10 @@ AppSideService(
           ? { lat: bridgeData.lat, lon: bridgeData.lon, name: 'GPS' }
           : this.state.watchGps || DEFAULT_CENTER
         const destLoc = await this.resolveInputLocation(destText, originLoc)
+        const isDirectCoordOrUrl = /^https?:\/\//i.test(destText) || Boolean(parseCoords(destText))
+        if (!isDirectCoordOrUrl && haversineMeters(originLoc.lat, originLoc.lon, destLoc.lat, destLoc.lon) > 300000) {
+          return
+        }
 
         const mode = this.settings.getItem('nav_mode') || 'driving'
         const style = this.settings.getItem('map_style') || 'dark'
@@ -328,14 +332,54 @@ AppSideService(
         nearLoc && typeof nearLoc.lat === 'number' && typeof nearLoc.lon === 'number' && (nearLoc.lat !== 0 || nearLoc.lon !== 0)
           ? nearLoc
           : this.state.watchGps
-      const viewboxParam = bias
-        ? `&viewbox=${bias.lon - 0.5},${bias.lat + 0.5},${bias.lon + 0.5},${bias.lat - 0.5}`
-        : ''
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1${viewboxParam}&q=${encodeURIComponent(inputText)}`
+
+      if (bias) {
+        const boundedUrl = `https://nominatim.openstreetmap.org/search?format=json&limit=1&bounded=1&viewbox=${bias.lon - 1.0},${bias.lat + 1.0},${bias.lon + 1.0},${bias.lat - 1.0}&q=${encodeURIComponent(inputText)}`
+        try {
+          const bRes = await this.fetch({
+            url: boundedUrl,
+            method: 'GET',
+            headers: { 'User-Agent': 'Active2WearMap/3.3' },
+            timeout: 12000
+          })
+          const bItems = parseJsonBody(bRes.body)
+          if (Array.isArray(bItems) && bItems.length > 0) {
+            const top = bItems[0]
+            return {
+              lat: parseFloat(top.lat),
+              lon: parseFloat(top.lon),
+              name: (top.display_name || inputText).split(',')[0].trim()
+            }
+          }
+        } catch (e) {}
+      }
+
+      const photonBias = bias ? `&lat=${bias.lat}&lon=${bias.lon}` : ''
+      const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(inputText)}&limit=1${photonBias}`
+      try {
+        const pRes = await this.fetch({
+          url: photonUrl,
+          method: 'GET',
+          headers: { 'User-Agent': 'Active2WearMap/3.3' },
+          timeout: 12000
+        })
+        const pData = parseJsonBody(pRes.body)
+        const feat = pData && Array.isArray(pData.features) ? pData.features[0] : null
+        if (feat && feat.geometry && Array.isArray(feat.geometry.coordinates)) {
+          const [lon, lat] = feat.geometry.coordinates
+          return {
+            lat: parseFloat(lat),
+            lon: parseFloat(lon),
+            name: (feat.properties && feat.properties.name) || inputText
+          }
+        }
+      } catch (e) {}
+
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(inputText)}`
       const res = await this.fetch({
         url,
         method: 'GET',
-        headers: { 'User-Agent': 'Active2WearMap/3.2' },
+        headers: { 'User-Agent': 'Active2WearMap/3.3' },
         timeout: 12000
       })
       const items = parseJsonBody(res.body)
@@ -345,25 +389,6 @@ AppSideService(
           lat: parseFloat(top.lat),
           lon: parseFloat(top.lon),
           name: (top.display_name || inputText).split(',')[0].trim()
-        }
-      }
-
-      const photonBias = bias ? `&lat=${bias.lat}&lon=${bias.lon}` : ''
-      const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(inputText)}&limit=1${photonBias}`
-      const pRes = await this.fetch({
-        url: photonUrl,
-        method: 'GET',
-        headers: { 'User-Agent': 'Active2WearMap/3.2' },
-        timeout: 12000
-      })
-      const pData = parseJsonBody(pRes.body)
-      const feat = pData && Array.isArray(pData.features) ? pData.features[0] : null
-      if (feat && feat.geometry && Array.isArray(feat.geometry.coordinates)) {
-        const [lon, lat] = feat.geometry.coordinates
-        return {
-          lat: parseFloat(lat),
-          lon: parseFloat(lon),
-          name: (feat.properties && feat.properties.name) || inputText
         }
       }
 

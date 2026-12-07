@@ -51,10 +51,10 @@ class BridgeForegroundService : Service(), LocationListener {
         const val CHANNEL_ID = "wearmap_bridge"
         const val ACTION_REFRESH_LOCATION = "com.wearmap.bridge.REFRESH_LOC"
         private const val FRAME_W = 464
-        private const val FRAME_H = 416
+        private const val FRAME_H = 368
         private const val MAX_DISK_TILES = 160
         private val GMAPS_DARK_STYLE = Uri.encode(
-            "s.t:0|s.e:g|p.c:#ff1d2c44,s.t:81|s.e:g|p.c:#ff253650,s.t:0|s.e:l.t.f|p.c:#fff1f5f9,s.t:0|s.e:l.t.s|p.c:#ff111827,s.t:3|s.e:g|p.c:#ff33445c,s.t:3|s.e:g.s|p.c:#ff1a2638,s.t:33|s.e:g|p.c:#ff425775,s.t:49|s.e:g|p.c:#ff526b8c,s.t:6|s.e:g|p.c:#ff0e1e36,s.t:40|s.e:g|p.c:#ff154d42"
+            "s.t:0|s.e:g|p.c:#ff151c26,s.t:81|s.e:g|p.c:#ff1d2633,s.t:0|s.e:l.t.f|p.c:#ffe2e8f0,s.t:0|s.e:l.t.s|p.c:#ff0f141c,s.t:3|s.e:g|p.c:#ff2f3b4d,s.t:3|s.e:g.s|p.c:#ff181e28,s.t:33|s.e:g|p.c:#ff3f4f66,s.t:49|s.e:g|p.c:#ff4f627d,s.t:6|s.e:g|p.c:#ff102238,s.t:40|s.e:g|p.c:#ff15443a"
         )
         @Volatile var isRunning: Boolean = false
     }
@@ -307,7 +307,7 @@ class BridgeForegroundService : Service(), LocationListener {
         val bearing = uri.getQueryParameter("b")?.toFloatOrNull() ?: 0f
         val style = uri.getQueryParameter("s")?.takeIf { it in listOf("dark", "voyager", "osm") } ?: "dark"
         val rot = uri.getQueryParameter("rot") == "1"
-        val anchorY = (uri.getQueryParameter("ay")?.toFloatOrNull() ?: 208f).coerceIn(160f, 300f)
+        val anchorY = (uri.getQueryParameter("ay")?.toFloatOrNull() ?: 192f).coerceIn(120f, 260f)
 
         val effLat = if (lat != 0.0 || lon != 0.0) lat else 21.0285
         val effLon = if (lat != 0.0 || lon != 0.0) lon else 105.8542
@@ -337,14 +337,14 @@ class BridgeForegroundService : Service(), LocationListener {
         rot: Boolean,
         anchorY: Float
     ): ByteArray? {
-        val tileZ = (z - 1).coerceIn(11, 18)
+        val tileZ = z.coerceIn(12, 18)
         val worldSize = 256.0 * (1 shl z)
-        val tileWorldSpan = worldSize / (1 shl tileZ)
+        val tileWorldSpan = 256.0
         val maxTileIdx = (1 shl tileZ) - 1
 
         val cx = lonToWorldX(lon, worldSize)
         val cy = latToWorldY(lat, worldSize)
-        val radius = 360.0
+        val radius = 300.0
 
         val minTx = floor((cx - radius) / tileWorldSpan).toInt().coerceIn(0, maxTileIdx)
         val maxTx = floor((cx + radius) / tileWorldSpan).toInt().coerceIn(0, maxTileIdx)
@@ -359,12 +359,12 @@ class BridgeForegroundService : Service(), LocationListener {
             }
         }
 
-        val outBmp = Bitmap.createBitmap(FRAME_W, FRAME_H, Bitmap.Config.ARGB_8888)
+        val outBmp = Bitmap.createBitmap(FRAME_W, FRAME_H, Bitmap.Config.RGB_565)
         val canvas = Canvas(outBmp)
         val bgColor = when (mapStyle) {
             "voyager" -> Color.parseColor("#e8ecf2")
             "osm" -> Color.parseColor("#101820")
-            else -> Color.parseColor("#1d2c44")
+            else -> Color.parseColor("#151c26")
         }
         canvas.drawColor(bgColor)
 
@@ -458,10 +458,10 @@ class BridgeForegroundService : Service(), LocationListener {
     }
 
     private fun getOrFetchRetinaTile(z: Int, x: Int, y: Int, style: String): Bitmap? {
-        val cacheKey = "v5_${style}_s2_${z}_${x}_${y}"
+        val cacheKey = "v6_${style}_s1_${z}_${x}_${y}"
         memTileCache.get(cacheKey)?.let { return it }
 
-        val raw = getOrFetchRawTile(z, x, y, style, scale = 2) ?: return null
+        val raw = getOrFetchRawTile(z, x, y, style, scale = 1) ?: return null
         val bmp = BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: return null
         memTileCache.put(cacheKey, bmp)
         return bmp
@@ -488,7 +488,7 @@ class BridgeForegroundService : Service(), LocationListener {
     }
 
     private fun getOrFetchRawTile(z: Int, x: Int, y: Int, style: String, scale: Int): ByteArray? {
-        val tilesDir = File(cacheDir, "tiles_v5_s2")
+        val tilesDir = File(cacheDir, "tiles_v6_s1")
         if (!tilesDir.exists()) tilesDir.mkdirs()
         val cacheFile = File(tilesDir, "${style}_s${scale}_${z}_${x}_${y}.png")
         if (cacheFile.exists() && cacheFile.length() > 100) {

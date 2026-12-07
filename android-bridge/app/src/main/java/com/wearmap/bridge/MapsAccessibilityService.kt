@@ -41,7 +41,16 @@ class MapsAccessibilityService : AccessibilityService() {
             "đổi phương tiện",
             "ô tô",
             "xe máy",
-            "đi bộ"
+            "đi bộ",
+            "chậm hơn",
+            "cham hon",
+            "nhanh hơn",
+            "nhanh hon",
+            "slower",
+            "faster",
+            "tương tự",
+            "tuong tu",
+            "similar"
         )
         private val PURE_METRIC_REGEX = Regex(
             """^\d+(?:[.,]\d+)?\s*(?:km|m|mi|ft|phút|phut|ph|min|mins|giờ|gio|g|h|hr|hrs)(?:\s*\(.*\))?$""",
@@ -118,6 +127,13 @@ class MapsAccessibilityService : AccessibilityService() {
 
         if (NavStateStore.active && NavStateStore.eta.isBlank()) {
             for (t in allTexts) {
+                val low = t.lowercase()
+                if (
+                    low.contains("chậm hơn") || low.contains("cham hon") ||
+                    low.contains("nhanh hơn") || low.contains("nhanh hon") ||
+                    low.contains("slower") || low.contains("faster") ||
+                    low.contains("tương tự") || low.contains("similar")
+                ) continue
                 val m = ETA_REGEX.find(t)
                 if (m != null) {
                     NavStateStore.updateEtaIfEmpty(normalizeEta(m.groupValues[1]))

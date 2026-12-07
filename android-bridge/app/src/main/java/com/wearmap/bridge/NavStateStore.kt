@@ -54,9 +54,21 @@ object NavStateStore {
         distNext = dist
         street = streetName
         maneuver = turnType
-        eta = etaStr
-        remDist = remDistStr
-        arrival = arrivalStr
+        if (etaStr.isNotBlank()) {
+            eta = etaStr
+        } else if (!wasActive) {
+            eta = ""
+        }
+        if (remDistStr.isNotBlank()) {
+            remDist = remDistStr
+        } else if (!wasActive) {
+            remDist = ""
+        }
+        if (arrivalStr.isNotBlank()) {
+            arrival = arrivalStr
+        } else if (!wasActive) {
+            arrival = ""
+        }
         if (dest.isNotBlank()) {
             destQuery = dest
         }
