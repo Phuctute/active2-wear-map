@@ -5,8 +5,8 @@
     "appName": "WearMap",
     "appType": "app",
     "version": {
-      "code": 12,
-      "name": "4.1.0"
+      "code": 13,
+      "name": "4.2.0"
     },
     "icon": "icon.png",
     "vender": "active2-dev",
@@ -30,6 +30,30 @@
         "page": {
           "pages": [
             "page/index"
+          ]
+        },
+        "secondary-widget": {
+          "widgets": [
+            {
+              "path": "secondary-widget/index",
+              "icon": "icon.png",
+              "name": "WearMap",
+              "runtime": {
+                "type": "js"
+              }
+            }
+          ]
+        },
+        "app-widget": {
+          "widgets": [
+            {
+              "path": "app-widget/index",
+              "icon": "icon.png",
+              "name": "WearMap",
+              "runtime": {
+                "type": "js"
+              }
+            }
           ]
         },
         "app-side": {
