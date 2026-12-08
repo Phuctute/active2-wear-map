@@ -117,9 +117,7 @@ object MiniMapRenderer {
         lon: Double,
         bearingDeg: Float,
         trail: List<NavStateStore.TrailPoint>,
-        active: Boolean,
-        maneuver: String,
-        distNextMeters: Int?
+        routePolyline: List<NavStateStore.TrailPoint>
     ): ByteArray {
         val out = Bitmap.createBitmap(OUT_SIZE, OUT_SIZE, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
@@ -150,28 +148,12 @@ object MiniMapRenderer {
             }
 
             if (trail.size >= 2) {
-                val path = Path()
-                var started = false
-                for (pt in trail) {
-                    val wp = latLonToWorldPx(pt.lat, pt.lon, ZOOM)
-                    val rx = (wp.first - centerPx.first).toFloat()
-                    val ry = (wp.second - centerPx.second).toFloat()
-                    if (!started) {
-                        path.moveTo(rx, ry)
-                        started = true
-                    } else {
-                        path.lineTo(rx, ry)
-                    }
-                }
-                path.lineTo(0f, 0f)
-                canvas.drawPath(path, trailGlowPaint)
-                canvas.drawPath(path, trailPaint)
+                drawGeoPath(canvas, centerPx, trail, trailGlowPaint, trailPaint, appendOrigin = true)
+            }
+            if (routePolyline.size >= 2) {
+                drawGeoPath(canvas, centerPx, routePolyline, routeGlowPaint, routeCorePaint, appendOrigin = false)
             }
             canvas.restore()
-
-            if (active) {
-                drawForwardGuidance(canvas, lat, maneuver, distNextMeters)
-            }
         }
 
         val bos = ByteArrayOutputStream(16384)
@@ -180,76 +162,32 @@ object MiniMapRenderer {
         return bos.toByteArray()
     }
 
-    private fun drawForwardGuidance(canvas: Canvas, lat: Double, maneuver: String, distMeters: Int?) {
-        val mPerPx = max(0.8, cos(Math.toRadians(lat)) * 156543.03392 / 65536.0)
-        val m = maneuver.lowercase()
-        val p = Path()
-        p.moveTo(ANCHOR_X, ANCHOR_Y)
-
-        var tipX = ANCHOR_X
-        var tipY = 28f
-        var dirX = 0f
-        var dirY = -1f
-
-        val isTurn = m != "straight" && (distMeters == null || distMeters <= 240)
-        if (isTurn) {
-            val rawPx = ((distMeters ?: 90) / mPerPx).toFloat()
-            val legPx = max(18f, min(64f, rawPx))
-            val turnY = ANCHOR_Y - legPx
-            p.lineTo(ANCHOR_X, turnY)
-
-            when {
-                m.contains("sharp_left") -> {
-                    tipX = ANCHOR_X - 38f; tipY = turnY + 26f; dirX = -0.82f; dirY = 0.57f
-                }
-                m.contains("sharp_right") -> {
-                    tipX = ANCHOR_X + 38f; tipY = turnY + 26f; dirX = 0.82f; dirY = 0.57f
-                }
-                m.contains("slight_left") || m.contains("fork_left") || m.contains("merge_left") -> {
-                    tipX = ANCHOR_X - 34f; tipY = turnY - 34f; dirX = -0.71f; dirY = -0.71f
-                }
-                m.contains("slight_right") || m.contains("fork_right") || m.contains("merge_right") -> {
-                    tipX = ANCHOR_X + 34f; tipY = turnY - 34f; dirX = 0.71f; dirY = -0.71f
-                }
-                m.contains("uturn_right") -> {
-                    p.lineTo(ANCHOR_X + 30f, turnY)
-                    tipX = ANCHOR_X + 30f; tipY = turnY + 34f; dirX = 0f; dirY = 1f
-                }
-                m.contains("uturn") -> {
-                    p.lineTo(ANCHOR_X - 30f, turnY)
-                    tipX = ANCHOR_X - 30f; tipY = turnY + 34f; dirX = 0f; dirY = 1f
-                }
-                m.contains("left") || m == "roundabout_3" -> {
-                    tipX = ANCHOR_X - 46f; tipY = turnY; dirX = -1f; dirY = 0f
-                }
-                m.contains("right") || m == "roundabout_1" -> {
-                    tipX = ANCHOR_X + 46f; tipY = turnY; dirX = 1f; dirY = 0f
-                }
-                else -> {
-                    tipX = ANCHOR_X; tipY = 26f; dirX = 0f; dirY = -1f
-                }
+    private fun drawGeoPath(
+        canvas: Canvas,
+        centerPx: Pair<Double, Double>,
+        points: List<NavStateStore.TrailPoint>,
+        outerPaint: Paint,
+        innerPaint: Paint,
+        appendOrigin: Boolean
+    ) {
+        val path = Path()
+        var started = false
+        for (pt in points) {
+            val wp = latLonToWorldPx(pt.lat, pt.lon, ZOOM)
+            val rx = (wp.first - centerPx.first).toFloat()
+            val ry = (wp.second - centerPx.second).toFloat()
+            if (!started) {
+                path.moveTo(rx, ry)
+                started = true
+            } else {
+                path.lineTo(rx, ry)
             }
-            p.lineTo(tipX, tipY)
-        } else {
-            p.lineTo(ANCHOR_X, tipY)
         }
-
-        canvas.drawPath(p, routeGlowPaint)
-        canvas.drawPath(p, routeCorePaint)
-
-        // Small crisp arrowhead at tip
-        val headLen = 9f
-        val backX = tipX - dirX * headLen
-        val backY = tipY - dirY * headLen
-        val perpX = -dirY * 6f
-        val perpY = dirX * 6f
-        val head = Path().apply {
-            moveTo(tipX + dirX * 3f, tipY + dirY * 3f)
-            lineTo(backX + perpX, backY + perpY)
-            lineTo(backX - perpX, backY - perpY)
-            close()
+        if (appendOrigin) {
+            path.lineTo(0f, 0f)
         }
-        canvas.drawPath(head, routeHeadPaint)
+        canvas.drawPath(path, outerPaint)
+        canvas.drawPath(path, innerPaint)
     }
 
     private data class TileDrawEntry(val tx: Int, val ty: Int, val tile: CachedTile)

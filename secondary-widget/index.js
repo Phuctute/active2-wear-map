@@ -2,7 +2,7 @@ import * as hmUI from '@zos/ui'
 import { BasePage } from '@zeppos/zml/base-page'
 import { push } from '@zos/router'
 import { localStorage } from '@zos/storage'
-import { rmSync } from '@zos/fs'
+import { rmSync, statSync } from '@zos/fs'
 import {
   Time,
   Battery,
@@ -29,7 +29,8 @@ SecondaryWidget(
       vibEnabled: true,
       turnMaxMeters: 500,
       cueState: null,
-      clockTimer: null
+      clockTimer: null,
+      prevMapPath: ''
     },
 
     onInit() {
@@ -72,6 +73,15 @@ SecondaryWidget(
 
       this.startClockTimer()
       this.renderHud()
+      const sharedPath = this.globalData && this.globalData.lastMapFilePath
+      if (sharedPath) {
+        try {
+          if (statSync({ path: sharedPath })) {
+            this.state.prevMapPath = sharedPath
+            setHudMapSrc(hmUI, this.hud, sharedPath)
+          }
+        } catch (e) {}
+      }
       this.startSync()
     },
 
@@ -83,13 +93,13 @@ SecondaryWidget(
     onPause() {
       this.stopClockTimer()
       if (this.haptics) this.haptics.clear()
-      this.request({ method: 'STOP_LIVE_SYNC', params: {} }).catch(() => {})
+      this.request({ method: 'STOP_LIVE_SYNC', params: { owner: 'widget' } }).catch(() => {})
     },
 
     onDestroy() {
       this.stopClockTimer()
       if (this.haptics) this.haptics.destroy()
-      this.request({ method: 'STOP_LIVE_SYNC', params: {} }).catch(() => {})
+      this.request({ method: 'STOP_LIVE_SYNC', params: { owner: 'widget' } }).catch(() => {})
     },
 
     startClockTimer() {
@@ -129,6 +139,7 @@ SecondaryWidget(
           if (params.type === 'image' && file.filePath && this.hud) {
             const oldPath = this.state.prevMapPath
             this.state.prevMapPath = file.filePath
+            if (this.globalData) this.globalData.lastMapFilePath = file.filePath
             setHudMapSrc(hmUI, this.hud, file.filePath)
             if (oldPath && oldPath !== file.filePath) {
               try { rmSync({ path: oldPath }) } catch (e) {}
@@ -163,7 +174,7 @@ SecondaryWidget(
     },
 
     startSync() {
-      this.request({ method: 'START_LIVE_SYNC', params: {} })
+      this.request({ method: 'START_LIVE_SYNC', params: { owner: 'widget' } })
         .then((res) => {
           if (!res) return
           if (typeof res.bridgeConnected === 'boolean') this.state.bridgeConnected = res.bridgeConnected

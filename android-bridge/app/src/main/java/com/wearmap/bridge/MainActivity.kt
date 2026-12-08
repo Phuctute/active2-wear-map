@@ -17,6 +17,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -27,6 +28,7 @@ import androidx.core.content.ContextCompat
 class MainActivity : Activity() {
 
     private lateinit var statusView: TextView
+    private lateinit var destInput: EditText
     private val handler = Handler(Looper.getMainLooper())
     private val refreshTask = object : Runnable {
         override fun run() {
@@ -39,6 +41,13 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         buildUi()
         startBridgeService(null)
+        handleIncomingIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingIntent(intent)
     }
 
     override fun onResume() {
@@ -103,6 +112,32 @@ class MainActivity : Activity() {
         })
         root.addView(makeSpacer(14))
 
+        destInput = EditText(this).apply {
+            hint = "Nhập điểm đến / dán link Share từ Google Maps"
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.parseColor("#64748B"))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setPadding(24, 22, 24, 22)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#111827"))
+                cornerRadius = 18f
+            }
+        }
+        root.addView(destInput)
+        root.addView(makeSpacer(10))
+
+        root.addView(makeButton("Vẽ tuyến thật theo đường (OSRM)", "#2563EB") {
+            val q = destInput.text.toString().trim()
+            if (q.isEmpty()) {
+                NavStateStore.setRoutePolyline(emptyList(), "")
+                Toast.makeText(this, "Đã xóa tuyến đường", Toast.LENGTH_SHORT).show()
+                updateStatusText()
+            } else {
+                fetchRouteAsync(q)
+            }
+        })
+        root.addView(makeSpacer(14))
+
         root.addView(makeButton("4. Mở Google Maps ngay", "#0F766E") {
             val mapsIntent = packageManager.getLaunchIntentForPackage("com.google.android.apps.maps")
                 ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/")).apply {
@@ -116,7 +151,7 @@ class MainActivity : Activity() {
         })
 
         val tip = TextView(this).apply {
-            text = "\nCách dùng giống hệt Navigation Wear:\n• Mở Google Maps trên điện thoại → chọn điểm đến → bấm Bắt đầu.\n• Mở app WearMap trên Active 2: mũi tên rẽ, số mét, tên đường, ETA và rung cổ tay sẽ tự đồng bộ tức thì (0 độ trễ)."
+            text = "\nCách dùng chuẩn & có tuyến đường giống Google Maps:\n• Trong Google Maps, bấm Chia sẻ địa điểm → chọn WearMap Bridge để tự vẽ tuyến đường thật theo đường bộ.\n• Bấm Bắt đầu dẫn đường và mở WearMap trên Active 2."
             setTextColor(Color.parseColor("#94A3B8"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(0, 24, 0, 0)
@@ -185,6 +220,32 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun handleIncomingIntent(inIntent: Intent?) {
+        val raw = when (inIntent?.action) {
+            Intent.ACTION_SEND -> inIntent.getStringExtra(Intent.EXTRA_TEXT)
+            Intent.ACTION_VIEW -> inIntent.dataString
+            else -> null
+        }?.trim() ?: return
+        if (raw.isEmpty()) return
+        if (::destInput.isInitialized) {
+            destInput.setText(raw)
+        }
+        fetchRouteAsync(raw)
+    }
+
+    private fun fetchRouteAsync(rawInput: String) {
+        Toast.makeText(this, "Đang tìm tuyến đường thật...", Toast.LENGTH_SHORT).show()
+        Thread {
+            val (msg, pts) = OsrmRouteClient.resolveAndFetchRoute(rawInput, NavStateStore.lat, NavStateStore.lon)
+            NavStateStore.setRoutePolyline(pts, msg)
+            runOnUiThread {
+                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                startBridgeService(BridgeForegroundService.ACTION_REFRESH_LOCATION)
+                updateStatusText()
+            }
+        }.start()
+    }
+
     private fun updateStatusText() {
         val listenerOk = isNotificationListenerEnabled()
         val accessOk = isAccessibilityEnabled()
@@ -210,6 +271,9 @@ class MainActivity : Activity() {
             append("• Quyền Trợ năng (ETA / km): ").append(if (accessOk) "ĐÃ BẬT" else "CHƯA BẬT").append("\n")
             append("• Chỉ đường: ").append(navLine).append("\n")
             append("• Hành trình: ").append(tripLine).append("\n")
+            if (NavStateStore.routeLabel.isNotEmpty()) {
+                append("• Tuyến OSRM: ").append(NavStateStore.routeLabel).append("\n")
+            }
             append("• Debug notif: ").append(NavStateStore.debugNotif.ifEmpty { "-" })
         }
     }

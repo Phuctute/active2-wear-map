@@ -5,6 +5,7 @@ App(
   BaseApp({
     globalData: {},
     onCreate() {
+      this.globalData.lastMapFilePath = ''
       try {
         localStorage.setItem('wearmap_ui_open', '1')
       } catch (e) {}

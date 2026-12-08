@@ -11,8 +11,8 @@ android {
         applicationId = "com.wearmap.bridge"
         minSdk = 26
         targetSdk = 34
-        versionCode = 15
-        versionName = "7.3.0"
+        versionCode = 16
+        versionName = "7.4.0"
     }
 
     buildTypes {

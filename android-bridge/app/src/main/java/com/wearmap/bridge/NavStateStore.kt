@@ -36,6 +36,8 @@ object NavStateStore {
     @Volatile var ts: Long = 0L
 
     private val trail = ArrayDeque<TrailPoint>()
+    @Volatile var routeLabel: String = ""
+    private var routePolyline: List<TrailPoint> = emptyList()
     private var lastMapLat: Double = Double.NaN
     private var lastMapLon: Double = Double.NaN
     private var lastMapBearing: Float = 0f
@@ -90,6 +92,36 @@ object NavStateStore {
 
     @Synchronized
     fun getTrailSnapshot(): List<TrailPoint> = trail.toList()
+
+    @Synchronized
+    fun setRoutePolyline(points: List<TrailPoint>, label: String) {
+        routePolyline = points
+        routeLabel = label
+        if (hasLocation) mapSeq++
+        ts = System.currentTimeMillis()
+    }
+
+    @Synchronized
+    fun getRoutePolylineSnapshot(): List<TrailPoint> = routePolyline
+
+    @Synchronized
+    fun getNextRouteBearing(): Float? {
+        if (!hasLocation || routePolyline.size < 2) return null
+        var bestIdx = 0
+        var bestDist = Double.MAX_VALUE
+        for (i in routePolyline.indices) {
+            val d = distanceMeters(lat, lon, routePolyline[i].lat, routePolyline[i].lon)
+            if (d < bestDist) {
+                bestDist = d
+                bestIdx = i
+            }
+        }
+        val targetIdx = minOf(routePolyline.size - 1, bestIdx + 2)
+        if (targetIdx == bestIdx) return null
+        val target = routePolyline[targetIdx]
+        if (distanceMeters(lat, lon, target.lat, target.lon) < 5.0) return null
+        return bearingDeg(lat, lon, target.lat, target.lon)
+    }
 
     @Synchronized
     fun effectiveSpeed(): Float {

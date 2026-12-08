@@ -19,6 +19,7 @@ AppSideService(
       pollTimer: null,
       pollIntervalMs: 2500,
       uiOpen: false,
+      uiOwner: '',
       fetching: false,
       bridgeConnected: null,
       lastPushed: null,
@@ -293,8 +294,10 @@ AppSideService(
     },
 
     async onRequest(req, res) {
-      const { method } = req || {}
+      const { method, params } = req || {}
       if (method === 'START_LIVE_SYNC') {
+        const owner = (params && params.owner) || 'page'
+        this.state.uiOwner = owner
         this.state.lastMapSeq = 0
         this.state.lastMapSentAt = 0
         this.state.mapDiag = ''
@@ -308,7 +311,14 @@ AppSideService(
         return
       }
       if (method === 'STOP_LIVE_SYNC') {
+        const owner = (params && params.owner) || ''
+        // Prevent secondary-widget.onPause() from killing active page/index live sync
+        if (owner && this.state.uiOwner && owner !== this.state.uiOwner) {
+          res(null, { ok: true, ignored: true })
+          return
+        }
         this.state.uiOpen = false
+        this.state.uiOwner = ''
         if (this.isAutoWakeEnabled() && this.isBridgeEnabled()) {
           this.startPoller(false)
         } else {
