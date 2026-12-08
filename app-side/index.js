@@ -1,7 +1,6 @@
 import { BaseSideService } from '@zeppos/zml/base-side'
 
 const BRIDGE_URL = 'http://127.0.0.1:18421/state'
-const BRIDGE_MAP_URL = 'http://127.0.0.1:18421/map.png'
 
 function parseJsonBody(body) {
   if (typeof body === 'string') return JSON.parse(body)
@@ -22,12 +21,7 @@ AppSideService(
       uiOwner: '',
       fetching: false,
       bridgeConnected: null,
-      lastPushed: null,
-      lastMapSeq: 0,
-      lastMapSentAt: 0,
-      mapDiag: '',
-      mapTransferring: false,
-      mapResetTimer: null
+      lastPushed: null
     },
 
     onInit() {
@@ -48,10 +42,6 @@ AppSideService(
 
     isVibEnabled() {
       return readBoolPref(this.settings, 'vib_enabled', true)
-    },
-
-    isMapEnabled() {
-      return readBoolPref(this.settings, 'map_enabled', true)
     },
 
     isAutoWakeEnabled() {
@@ -84,28 +74,12 @@ AppSideService(
       }
     },
 
-    setMapDiag(tag) {
-      if (this.state.mapDiag === tag) return
-      this.state.mapDiag = tag
-      if (this.state.lastPushed && this.state.uiOpen) {
-        const next = { ...this.state.lastPushed, mapDiag: tag }
-        this.state.lastPushed = next
-        this.call({ method: 'NAV_UPDATE', params: next })
-      }
-    },
-
     buildPayload(data) {
       const vibPref = this.isVibEnabled()
       const thresholds =
         data && Array.isArray(data.alertThresholds) && data.alertThresholds.length
           ? data.alertThresholds
           : [200, 50, 20]
-      const hasLocation = Boolean(data && data.hasLocation)
-      const diag = !this.state.bridgeConnected
-        ? 'off'
-        : !hasLocation
-        ? 'noLoc'
-        : this.state.mapDiag || 'wait'
       return {
         active: Boolean(data && data.active),
         source: (data && data.source) || '',
@@ -117,9 +91,6 @@ AppSideService(
         remDist: (data && data.remDist) || '',
         arrival: (data && data.arrival) || '',
         speedKmh: Math.round(((data && data.speed) || 0) * 3.6),
-        hasLocation,
-        mapSeq: (data && data.mapSeq) || 0,
-        mapDiag: diag,
         alertThresholds: thresholds,
         ottAlert: data && data.ottAlert && data.ottAlert.id ? data.ottAlert : null,
         bridgeConnected: this.state.bridgeConnected === true,
@@ -147,79 +118,10 @@ AppSideService(
         next.arrival !== prev.arrival ||
         next.bridgeConnected !== prev.bridgeConnected ||
         next.vibEnabled !== prev.vibEnabled ||
-        next.hasLocation !== prev.hasLocation ||
-        next.mapDiag !== prev.mapDiag ||
         prevOttId !== nextOttId ||
         JSON.stringify(next.alertThresholds) !== JSON.stringify(prev.alertThresholds) ||
         spdChanged
       )
-    },
-
-    clearMapTransferLock() {
-      if (this.state.mapResetTimer) {
-        clearTimeout(this.state.mapResetTimer)
-        this.state.mapResetTimer = null
-      }
-      this.state.mapTransferring = false
-    },
-
-    pushMapImage(seq) {
-      if (this.state.mapTransferring || !this.state.uiOpen || !this.isMapEnabled()) return
-      this.state.mapTransferring = true
-      if (this.state.mapResetTimer) clearTimeout(this.state.mapResetTimer)
-      this.state.mapResetTimer = setTimeout(() => {
-        this.setMapDiag('tmout')
-        this.state.mapTransferring = false
-        this.state.mapResetTimer = null
-      }, 12000)
-
-      // Unique filenames per transfer prevent Zepp sandbox EEXIST / stale cache failures
-      const uid = `${seq}_${Date.now() % 100000}`
-      const rawName = `mraw_${uid}.png`
-      const outPath = `data://download/mcvt_${uid}.png`
-      const url = `${BRIDGE_MAP_URL}?seq=${seq}&t=${Date.now()}`
-      this.setMapDiag('dl..')
-      try {
-        const dlTask = this.download(url, { filePath: rawName, timeout: 8000 })
-        dlTask.onSuccess = async (dlInfo) => {
-          this.setMapDiag('cv..')
-          const srcPath = (dlInfo && dlInfo.filePath) || `data://download/${rawName}`
-          try {
-            const cvRes = await this.convert({
-              filePath: srcPath,
-              targetFilePath: outPath
-            })
-            const sendPath =
-              (typeof cvRes === 'string' && cvRes) ||
-              (cvRes && (cvRes.targetFilePath || cvRes.filePath)) ||
-              outPath
-            this.setMapDiag('ble..')
-            const xfer = this.sendFile(sendPath, { type: 'image', seq: String(seq) })
-            xfer.on('change', (ev) => {
-              const st = ev && ev.data && ev.data.readyState
-              if (st === 'transferred') {
-                this.state.lastMapSeq = seq
-                this.state.lastMapSentAt = Date.now()
-                this.setMapDiag('ok')
-                this.clearMapTransferLock()
-              } else if (st === 'error' || st === 'canceled') {
-                this.setMapDiag('bleEr')
-                this.clearMapTransferLock()
-              }
-            })
-          } catch (e) {
-            this.setMapDiag('cvErr')
-            this.clearMapTransferLock()
-          }
-        }
-        dlTask.onFail = () => {
-          this.setMapDiag('dlErr')
-          this.clearMapTransferLock()
-        }
-      } catch (e) {
-        this.setMapDiag('dlEx')
-        this.clearMapTransferLock()
-      }
     },
 
     async pollBridge() {
@@ -246,18 +148,6 @@ AppSideService(
             method: 'NAV_UPDATE',
             params: payload
           })
-        }
-
-        if (
-          this.state.uiOpen &&
-          this.isMapEnabled() &&
-          payload.active &&
-          payload.hasLocation &&
-          payload.mapSeq > 0 &&
-          payload.mapSeq !== this.state.lastMapSeq &&
-          Date.now() - this.state.lastMapSentAt >= 2600
-        ) {
-          this.pushMapImage(payload.mapSeq)
         }
       } catch (e) {
         if (this.state.bridgeConnected !== false) {
@@ -298,9 +188,6 @@ AppSideService(
       if (method === 'START_LIVE_SYNC') {
         const owner = (params && params.owner) || 'page'
         this.state.uiOwner = owner
-        this.state.lastMapSeq = 0
-        this.state.lastMapSentAt = 0
-        this.state.mapDiag = ''
         this.startPoller(true)
         res(null, {
           ok: true,
@@ -336,15 +223,6 @@ AppSideService(
           bridgeConnected: this.state.bridgeConnected === true,
           vibEnabled: this.isVibEnabled()
         })
-        return
-      }
-      if (method === 'REQUEST_MAP_NOW') {
-        this.state.lastMapSeq = 0
-        this.state.lastMapSentAt = 0
-        if (this.state.lastPushed && this.state.lastPushed.active && this.state.lastPushed.hasLocation && this.state.lastPushed.mapSeq > 0) {
-          this.pushMapImage(this.state.lastPushed.mapSeq)
-        }
-        res(null, { ok: true })
         return
       }
       res(null, { error: 'UNKNOWN_METHOD' })

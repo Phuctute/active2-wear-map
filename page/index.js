@@ -11,15 +11,12 @@ import {
 import { setPageBrightTime, resetPageBrightTime } from '@zos/display'
 import { onGesture, offGesture, GESTURE_RIGHT } from '@zos/interaction'
 import { localStorage } from '@zos/storage'
-import { rmSync, statSync } from '@zos/fs'
 import { queryPermission, requestPermission } from '@zos/app'
 import { start as startAppService, getAllAppServices } from '@zos/app-service'
 import { getAllNotifications, cancel as cancelNotification } from '@zos/notification'
 import {
   createNavHud,
   renderNavHud,
-  setHudMode,
-  setHudMapSrc,
   createCueState,
   evaluateNavCues,
   createHapticPlayer
@@ -56,8 +53,7 @@ Page(
       brightActive: false,
       turnMaxMeters: 500,
       cueState: null,
-      clockTimer: null,
-      prevMapPath: ''
+      clockTimer: null
     },
 
     onInit() {
@@ -91,38 +87,20 @@ Page(
     build() {
       onGesture({ callback: this.gestureCallback })
 
-      let savedMode = 'map'
-      try {
-        const m = localStorage.getItem('wearmap_mode')
-        if (m === 'hud' || m === 'map') savedMode = m
-      } catch (e) {}
-
       this.hud = createNavHud(hmUI, {
         onTopTap: () => this.toggleVib(),
         onBodyTap: () => this.syncFromPhone(true),
-        onModeToggle: () => this.toggleMode(),
         initialTop: this.getTopMetaStr(),
-        idleSub: 'Chạm đồng bộ',
-        initialMode: savedMode
+        idleSub: 'Chạm đồng bộ'
       })
 
       this.state.clockTimer = setInterval(() => {
         if (this.hud) {
           this.hud.setProp('topMeta', this.hud.topMetaText, hmUI.prop.TEXT, this.getTopMetaStr())
-          this.hud.setProp('mapTopMeta', this.hud.mapTopText, hmUI.prop.TEXT, this.getTopMetaStr())
         }
       }, 15000)
 
       this.renderHud()
-      const sharedPath = this.globalData && this.globalData.lastMapFilePath
-      if (sharedPath) {
-        try {
-          if (statSync({ path: sharedPath })) {
-            this.state.prevMapPath = sharedPath
-            setHudMapSrc(hmUI, this.hud, sharedPath)
-          }
-        } catch (e) {}
-      }
       this.request({ method: 'START_LIVE_SYNC', params: { owner: 'page' } })
         .then((res) => {
           if (!res) return
@@ -130,9 +108,6 @@ Page(
           if (typeof res.vibEnabled === 'boolean') this.state.vibEnabled = res.vibEnabled
           if (res.live) this.applyState(res.live)
           else this.renderHud()
-          if (this.hud.mode === 'map' && res.live && res.live.active) {
-            this.request({ method: 'REQUEST_MAP_NOW', params: {} }).catch(() => {})
-          }
         })
         .catch(() => {})
     },
@@ -198,18 +173,6 @@ Page(
       return formatTopMeta(this.timeSensor, this.batterySensor)
     },
 
-    toggleMode() {
-      if (!this.hud) return
-      const nextMode = this.hud.mode === 'map' ? 'hud' : 'map'
-      setHudMode(hmUI, this.hud, nextMode)
-      try {
-        localStorage.setItem('wearmap_mode', nextMode)
-      } catch (e) {}
-      if (nextMode === 'map' && !this.hud.hasMapSrc && this.state.live && this.state.live.active) {
-        this.request({ method: 'REQUEST_MAP_NOW', params: {} }).catch(() => {})
-      }
-    },
-
     isVibActive() {
       return this.state.vibLocalOverride !== null ? this.state.vibLocalOverride : this.state.vibEnabled
     },
@@ -231,24 +194,6 @@ Page(
         } catch (e) {}
         this.state.brightActive = false
       }
-    },
-
-    onReceivedFile(file) {
-      if (!file) return
-      file.on('change', (ev) => {
-        if (ev && ev.data && ev.data.readyState === 'transferred') {
-          const params = file.params || {}
-          if (params.type === 'image' && file.filePath && this.hud) {
-            const oldPath = this.state.prevMapPath
-            this.state.prevMapPath = file.filePath
-            if (this.globalData) this.globalData.lastMapFilePath = file.filePath
-            setHudMapSrc(hmUI, this.hud, file.filePath)
-            if (oldPath && oldPath !== file.filePath) {
-              try { rmSync({ path: oldPath }) } catch (e) {}
-            }
-          }
-        }
-      })
     },
 
     onCall(req) {

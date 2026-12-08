@@ -1,8 +1,6 @@
 import * as hmUI from '@zos/ui'
 import { BasePage } from '@zeppos/zml/base-page'
 import { push } from '@zos/router'
-import { localStorage } from '@zos/storage'
-import { rmSync, statSync } from '@zos/fs'
 import {
   Time,
   Battery,
@@ -14,8 +12,6 @@ import {
 import {
   createNavHud,
   renderNavHud,
-  setHudMode,
-  setHudMapSrc,
   createCueState,
   evaluateNavCues,
   createHapticPlayer
@@ -29,8 +25,7 @@ SecondaryWidget(
       vibEnabled: true,
       turnMaxMeters: 500,
       cueState: null,
-      clockTimer: null,
-      prevMapPath: ''
+      clockTimer: null
     },
 
     onInit() {
@@ -53,35 +48,18 @@ SecondaryWidget(
     },
 
     build() {
-      let savedMode = 'map'
-      try {
-        const m = localStorage.getItem('wearmap_mode')
-        if (m === 'hud' || m === 'map') savedMode = m
-      } catch (e) {}
-
       this.hud = createNavHud(hmUI, {
         onBodyTap: () => {
           try {
             push({ url: 'page/index' })
           } catch (e) {}
         },
-        onModeToggle: () => this.toggleMode(),
         initialTop: this.getTopMetaStr(),
-        idleSub: 'Chạm mở',
-        initialMode: savedMode
+        idleSub: 'Chạm mở'
       })
 
       this.startClockTimer()
       this.renderHud()
-      const sharedPath = this.globalData && this.globalData.lastMapFilePath
-      if (sharedPath) {
-        try {
-          if (statSync({ path: sharedPath })) {
-            this.state.prevMapPath = sharedPath
-            setHudMapSrc(hmUI, this.hud, sharedPath)
-          }
-        } catch (e) {}
-      }
       this.startSync()
     },
 
@@ -107,7 +85,6 @@ SecondaryWidget(
       this.state.clockTimer = setInterval(() => {
         if (this.hud) {
           this.hud.setProp('topMeta', this.hud.topMetaText, hmUI.prop.TEXT, this.getTopMetaStr())
-          this.hud.setProp('mapTopMeta', this.hud.mapTopText, hmUI.prop.TEXT, this.getTopMetaStr())
         }
       }, 15000)
     },
@@ -117,36 +94,6 @@ SecondaryWidget(
         clearInterval(this.state.clockTimer)
         this.state.clockTimer = null
       }
-    },
-
-    toggleMode() {
-      if (!this.hud) return
-      const nextMode = this.hud.mode === 'map' ? 'hud' : 'map'
-      setHudMode(hmUI, this.hud, nextMode)
-      try {
-        localStorage.setItem('wearmap_mode', nextMode)
-      } catch (e) {}
-      if (nextMode === 'map' && !this.hud.hasMapSrc && this.state.live && this.state.live.active) {
-        this.request({ method: 'REQUEST_MAP_NOW', params: {} }).catch(() => {})
-      }
-    },
-
-    onReceivedFile(file) {
-      if (!file) return
-      file.on('change', (ev) => {
-        if (ev && ev.data && ev.data.readyState === 'transferred') {
-          const params = file.params || {}
-          if (params.type === 'image' && file.filePath && this.hud) {
-            const oldPath = this.state.prevMapPath
-            this.state.prevMapPath = file.filePath
-            if (this.globalData) this.globalData.lastMapFilePath = file.filePath
-            setHudMapSrc(hmUI, this.hud, file.filePath)
-            if (oldPath && oldPath !== file.filePath) {
-              try { rmSync({ path: oldPath }) } catch (e) {}
-            }
-          }
-        }
-      })
     },
 
     onCall(req) {
@@ -181,9 +128,6 @@ SecondaryWidget(
           if (typeof res.vibEnabled === 'boolean') this.state.vibEnabled = res.vibEnabled
           if (res.live) this.applyState(res.live)
           else this.renderHud()
-          if (this.hud && this.hud.mode === 'map' && res.live && res.live.active) {
-            this.request({ method: 'REQUEST_MAP_NOW', params: {} }).catch(() => {})
-          }
         })
         .catch(() => {})
     },

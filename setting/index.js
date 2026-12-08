@@ -21,18 +21,13 @@ AppSettingsPage({
       [
         Section(
           {
-            title: 'WearMap Nav v7.0 — Google Maps + Mini-Map'
+            title: 'WearMap Nav v8.0 — Google Maps HUD'
           },
           [
             Toggle({
               label: 'Tự động đồng bộ Google Maps',
               settingsKey: 'bridge_enabled',
               value: readBool('bridge_enabled', true)
-            }),
-            Toggle({
-              label: 'Hiển thị nền Mini-map trên đồng hồ',
-              settingsKey: 'map_enabled',
-              value: readBool('map_enabled', true)
             }),
             Toggle({
               label: 'Tự bật / nhắc mở HUD khi chạy Maps',
