@@ -815,7 +815,14 @@ export function renderNavHud(hmUI, hud, state, topMetaStr) {
   setProp('spdText', hud.speedText, hmUI.prop.TEXT, speedKmh >= 2 ? `${speedKmh} km/h` : 'Đang dẫn')
 
   // Map mode widgets
-  setProp('mapSpdVal', hud.mapSpeedVal, hmUI.prop.TEXT, speedKmh >= 2 ? String(speedKmh) : '--')
+  const diagLabel = !hud.hasMapSrc && live.mapDiag && live.mapDiag !== 'ok' ? String(live.mapDiag) : '--'
+  setProp('mapSpdVal', hud.mapSpeedVal, hmUI.prop.TEXT, speedKmh >= 2 ? String(speedKmh) : diagLabel)
+  setProp(
+    'mapSpdValSz',
+    hud.mapSpeedVal,
+    hmUI.prop.TEXT_SIZE,
+    speedKmh < 2 && diagLabel.length > 3 ? 19 : 26
+  )
   const mapDistSz = !hasDist ? 34 : primaryVal.length <= 6 ? 44 : 34
   setProp('mapDistSize', hud.mapDistText, hmUI.prop.TEXT_SIZE, mapDistSz)
   setProp('mapDistCol', hud.mapDistText, hmUI.prop.COLOR, theme.distColor)

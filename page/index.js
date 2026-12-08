@@ -11,6 +11,7 @@ import {
 import { setPageBrightTime, resetPageBrightTime } from '@zos/display'
 import { onGesture, offGesture, GESTURE_RIGHT } from '@zos/interaction'
 import { localStorage } from '@zos/storage'
+import { rmSync } from '@zos/fs'
 import { queryPermission, requestPermission } from '@zos/app'
 import { start as startAppService, getAllAppServices } from '@zos/app-service'
 import { getAllNotifications, cancel as cancelNotification } from '@zos/notification'
@@ -229,7 +230,12 @@ Page(
         if (ev && ev.data && ev.data.readyState === 'transferred') {
           const params = file.params || {}
           if (params.type === 'image' && file.filePath && this.hud) {
+            const oldPath = this.state.prevMapPath
+            this.state.prevMapPath = file.filePath
             setHudMapSrc(hmUI, this.hud, file.filePath)
+            if (oldPath && oldPath !== file.filePath) {
+              try { rmSync({ path: oldPath }) } catch (e) {}
+            }
           }
         }
       })

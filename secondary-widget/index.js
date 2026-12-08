@@ -2,6 +2,7 @@ import * as hmUI from '@zos/ui'
 import { BasePage } from '@zeppos/zml/base-page'
 import { push } from '@zos/router'
 import { localStorage } from '@zos/storage'
+import { rmSync } from '@zos/fs'
 import {
   Time,
   Battery,
@@ -126,7 +127,12 @@ SecondaryWidget(
         if (ev && ev.data && ev.data.readyState === 'transferred') {
           const params = file.params || {}
           if (params.type === 'image' && file.filePath && this.hud) {
+            const oldPath = this.state.prevMapPath
+            this.state.prevMapPath = file.filePath
             setHudMapSrc(hmUI, this.hud, file.filePath)
+            if (oldPath && oldPath !== file.filePath) {
+              try { rmSync({ path: oldPath }) } catch (e) {}
+            }
           }
         }
       })

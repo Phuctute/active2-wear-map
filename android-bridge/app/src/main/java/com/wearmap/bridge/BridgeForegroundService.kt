@@ -173,6 +173,9 @@ class BridgeForegroundService : Service(), LocationListener {
             if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
                 lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 4000L, 10f, this)
             }
+            if (lm.isProviderEnabled(LocationManager.PASSIVE_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 1500L, 0f, this)
+            }
         } catch (_: SecurityException) {}
     }
 
